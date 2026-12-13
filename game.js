@@ -4,12 +4,12 @@ import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/fireb
 
 // GANTI BAGIAN INI DENGAN KONFIGURASI DARI FIREBASE CONSOLE KAMU
 const firebaseConfig = {
-  apiKey: "ISI_API_KEY_KAMU",
-  authDomain: "ISI_AUTH_DOMAIN_KAMU",
-  projectId: "ISI_PROJECT_ID_KAMU",
-  storageBucket: "ISI_STORAGE_BUCKET_KAMU",
-  messagingSenderId: "ISI_SENDER_ID_KAMU",
-  appId: "ISI_APP_ID_KAMU"
+  apiKey: "AIzaSyBIcKIW_yRVDZ17i_94QPWOVAyFnH3hCRA",
+  authDomain: "coc-game-beta.firebaseapp.com",
+  projectId: "coc-game-beta",
+  storageBucket: "coc-game-beta.firebasestorage.app",
+  messagingSenderId: "602225555960",
+  appId: "1:602225555960:web:2790f02130bdf798f7be0d"
 };
 
 const GRID_SIZE = 16;
