@@ -25,7 +25,6 @@ const SoundFX = {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
-        // Buat buffer white noise untuk efek tebasan, ledakan, dan reruntuhan
         const bufferSize = this.ctx.sampleRate * 1.0;
         this.noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const output = this.noiseBuffer.getChannelData(0);
@@ -39,7 +38,6 @@ const SoundFX = {
     }
   },
 
-  // Opsional: jika kamu menaruh file .mp3 di www/assets/sounds/, suara itu akan diprioritaskan
   preloadCustom() {
     const names = ["sword", "arrow", "cannon", "troop_die", "building_destroy", "deploy", "collect", "build"];
     names.forEach(name => {
@@ -54,7 +52,6 @@ const SoundFX = {
     if (this.muted) return;
     this.init();
 
-    // Gunakan file .mp3 kustom jika tersedia di folder www/assets/sounds/
     if (this.customFiles[type]) {
       const clone = this.customFiles[type].cloneNode();
       clone.volume = 0.65;
@@ -67,7 +64,6 @@ const SoundFX = {
 
     try {
       if (type === "sword") {
-        // 1. Desingan bilah pedang
         const noise = this.ctx.createBufferSource();
         noise.buffer = this.noiseBuffer;
         const filter = this.ctx.createBiquadFilter();
@@ -83,7 +79,6 @@ const SoundFX = {
         noise.start(now);
         noise.stop(now + 0.14);
 
-        // 2. Hantaman ke bangunan
         const osc = this.ctx.createOscillator();
         const oGain = this.ctx.createGain();
         osc.type = "triangle";
@@ -97,7 +92,6 @@ const SoundFX = {
         osc.stop(now + 0.15);
 
       } else if (type === "arrow") {
-        // Tarikan tali busur + lesatan panah
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "triangle";
@@ -111,7 +105,6 @@ const SoundFX = {
         osc.stop(now + 0.12);
 
       } else if (type === "hit") {
-        // Panah menancap
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sine";
@@ -125,7 +118,6 @@ const SoundFX = {
         osc.stop(now + 0.08);
 
       } else if (type === "cannon") {
-        // Dentuman meriam berat
         const osc = this.ctx.createOscillator();
         const oGain = this.ctx.createGain();
         osc.type = "sine";
@@ -170,7 +162,6 @@ const SoundFX = {
         noise.stop(now + 0.24);
 
       } else if (type === "troop_die") {
-        // Suara kematian prajurit (nada rintihan turun + kepulan asap)
         const osc = this.ctx.createOscillator();
         const filter = this.ctx.createBiquadFilter();
         const gain = this.ctx.createGain();
@@ -178,13 +169,10 @@ const SoundFX = {
         osc.frequency.setValueAtTime(245, now);
         osc.frequency.linearRampToValueAtTime(190, now + 0.14);
         osc.frequency.exponentialRampToValueAtTime(82, now + 0.38);
-
         filter.type = "lowpass";
         filter.frequency.setValueAtTime(680, now);
-
         gain.gain.setValueAtTime(0.25, now);
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
-
         osc.connect(filter);
         filter.connect(gain);
         gain.connect(this.ctx.destination);
@@ -192,7 +180,6 @@ const SoundFX = {
         osc.stop(now + 0.4);
 
       } else if (type === "building_destroy") {
-        // Ledakan & reruntuhan bangunan hancur
         const noise = this.ctx.createBufferSource();
         noise.buffer = this.noiseBuffer;
         const filter = this.ctx.createBiquadFilter();
@@ -221,7 +208,6 @@ const SoundFX = {
         sub.stop(now + 0.5);
 
       } else if (type === "deploy") {
-        // Terompet kecil saat menurunkan pasukan
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "triangle";
@@ -235,7 +221,6 @@ const SoundFX = {
         osc.stop(now + 0.14);
 
       } else if (type === "collect" || type === "train") {
-        // Denting koin / elixir
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sine";
@@ -249,7 +234,6 @@ const SoundFX = {
         osc.stop(now + 0.2);
 
       } else if (type === "build") {
-        // Ketukan palu pembangunan
         [0, 0.09].forEach(delay => {
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
@@ -277,7 +261,6 @@ window.toggleSound = function () {
   if (btn) btn.textContent = SoundFX.muted ? "🔇" : "🔊";
 };
 
-// Tambahkan tombol Mute/Unmute otomatis ke HUD kiri atas
 (function injectSoundButton() {
   const topLeft = document.querySelector("#hud-top .top-left");
   if (topLeft && !document.getElementById("btn-sound")) {
@@ -292,7 +275,6 @@ window.toggleSound = function () {
 
 // ==========================================
 // PEMUAT SPRITE SHEET PER FOLDER KARAKTER
-// Struktur: www/assets/<nama_pasukan>/<aksi>_<arah>.png
 // ==========================================
 const UNIT_FOLDERS = ["barbarian", "archer"];
 const ANIM_STATES = ["idle", "run", "attack1", "attack2"];
@@ -310,6 +292,10 @@ UNIT_FOLDERS.forEach(unit => {
     });
   });
 });
+
+// Sprite sheet gabungan 4 pose untuk Archer (Pose 1: Idle, Pose 2: Run, Pose 3: Bidik, Pose 4: Lepas Panah)
+const ARCHER_COMBO_SHEET = new Image();
+ARCHER_COMBO_SHEET.src = "assets/archer/archer_sheet.png";
 
 function getReadySprite(unit, anim, dir) {
   const unitSet = UNIT_SPRITES[unit];
@@ -682,14 +668,14 @@ function spawnBattleTroop(type, gx, gy) {
       id: troopIdCounter++, type: "barbarian", x: cx, y: cy,
       hp: 130, maxHp: 130, speed: 0.036, range: 0.72, damage: 22,
       cooldown: 0, attackAnim: 0, attackCombo: 1, hitFlash: 0,
-      facing: 1, dir: "down", targetRef: null
+      facing: 1, dir: "down", targetRef: null, pendingShot: null
     });
   } else {
     troops.push({
       id: troopIdCounter++, type: "archer", x: cx, y: cy,
       hp: 75, maxHp: 75, speed: 0.042, range: 3.5, damage: 15,
       cooldown: 0, attackAnim: 0, attackCombo: 1, hitFlash: 0,
-      facing: 1, dir: "down", targetRef: null
+      facing: 1, dir: "down", targetRef: null, pendingShot: null
     });
   }
 }
@@ -702,7 +688,6 @@ function applyDamageToBuilding(b, dmg, hitColor) {
   spawnParticles(b.gx + 0.5, b.gy + 0.5, hitColor, 6);
   spawnFloatingText(b.gx + 0.5, b.gy + 0.5, `-${dmg}`, hitColor);
 
-  // Efek suara & ledakan reruntuhan saat bangunan hancur total
   if (b.hp <= 0 && !b.destroyed) {
     b.destroyed = true;
     SoundFX.play("building_destroy");
@@ -1051,13 +1036,86 @@ function drawTree3D(gx, gy) {
 }
 
 // ==========================================
-// RENDERER KARAKTER (SPRITE SHEET 4 ARAH + KOMBO ATTACK 1 & 2)
+// RENDERER KARAKTER (SPRITE SHEET 4-POSE ARCHER + 4-ARAH BARBARIAN)
 // ==========================================
 function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attackCombo, id, frameCount, hpRatio, hitFlash = 0) {
   const pos = gridToScreen(gx, gy);
   const scale = isoMetrics.tw / 36;
   const isAttacking = attackAnim > 0;
 
+  // 1. RENDER ARCHER DARI SPRITE SHEET 4 POSE (assets/archer/archer_sheet.png)
+  // Pose 0: Idle | Pose 1: Run | Pose 2: Menarik Busur | Pose 3: Melepas Anak Panah
+  if (type === "archer" && ARCHER_COMBO_SHEET.complete && ARCHER_COMBO_SHEET.naturalWidth > 0) {
+    const totalFrames = 4;
+    const frameW = ARCHER_COMBO_SHEET.naturalWidth / totalFrames;
+    const frameH = ARCHER_COMBO_SHEET.naturalHeight;
+
+    let frameIdx = 0;
+    let bounceY = 0;
+    let tilt = 0;
+    let breathY = 1;
+
+    if (isAttacking) {
+      // Fase 1 (attackAnim > 8): Pose 3 (menarik busur) | Fase 2 (<= 8): Pose 4 (panah meluncur)
+      frameIdx = attackAnim > 8 ? 2 : 3;
+      if (attackAnim <= 8 && attackAnim > 5) {
+        tilt = -0.05; // Hentakan ringan saat melepas tali busur
+      }
+    } else if (isMoving) {
+      frameIdx = 1; // Pose 2 (berlari)
+      const stepWave = Math.sin(frameCount * 0.32 + id);
+      bounceY = Math.abs(stepWave) * -4.5;
+      tilt = stepWave * 0.06;
+
+      if (frameCount % 8 === 0) {
+        particles.push({
+          x: gx - facing * 0.12, y: gy,
+          vx: -facing * 0.015, vy: -0.01,
+          color: "rgba(235, 225, 195, 0.75)", life: 13
+        });
+      }
+    } else {
+      frameIdx = 0; // Pose 1 (berdiri diam)
+      breathY = 1 + Math.sin(frameCount * 0.08 + id) * 0.025;
+    }
+
+    const drawH = isoMetrics.tw * 1.38;
+    const drawW = drawH * (frameW / frameH);
+
+    // Bayangan tanah 3D
+    const shadowScale = Math.max(0.7, 1 - Math.abs(bounceY) * 0.04);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(pos.x, pos.y + 2, isoMetrics.tw * 0.28 * shadowScale, isoMetrics.th * 0.28 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y + bounceY);
+    // Gambar asli menghadap kanan (facing = 1), dibalik saat bergerak/menembak ke kiri (-1)
+    ctx.scale(facing, breathY);
+    ctx.rotate(tilt);
+    if (hitFlash > 0) ctx.filter = "brightness(1.8)";
+
+    ctx.drawImage(
+      ARCHER_COMBO_SHEET,
+      frameIdx * frameW, 0, frameW, frameH,
+      -drawW * 0.5, -drawH * 0.88, drawW, drawH
+    );
+
+    ctx.filter = "none";
+    ctx.restore();
+
+    if (hpRatio < 1) {
+      const bw = 22 * scale;
+      ctx.fillStyle = "rgba(0,0,0,0.8)";
+      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.94, bw, 3.5);
+      ctx.fillStyle = "#4fc3f7";
+      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.94, bw * hpRatio, 3.5);
+    }
+    return;
+  }
+
+  // 2. RENDER SPRITE SHEET 4 ARAH (assets/barbarian/... atau assets/archer/...)
   let animState = "idle";
   if (isAttacking) {
     animState = attackCombo === 2 ? "attack2" : "attack1";
@@ -1124,7 +1182,7 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     return;
   }
 
-  // Fallback kerangka bersendi untuk Archer / Builder
+  // 3. FALLBACK KERANGKA BERSENDI (Untuk Builder & unit tanpa gambar)
   const stridePhase = frameCount * 0.28 + id * 1.3;
   const legAngle = isMoving ? Math.sin(stridePhase) * 0.78 : 0.08;
   const bobY = isMoving ? Math.abs(Math.sin(stridePhase)) * -2.6 : Math.sin(frameCount * 0.08 + id) * 0.5;
@@ -1347,7 +1405,7 @@ function updateLoop() {
     drawHumanSprite(builder.x, builder.y, "builder", builder.facing, builder.dir, dist > 0.1, 0, 1, 999, frameCount, 1);
   }
 
-  // Cek pasukan yang gugur (HP <= 0) -> Putar suara kematian & efek arwah
+  // Cek pasukan yang gugur (HP <= 0)
   troops.forEach(t => {
     if (t.hp <= 0) {
       SoundFX.play("troop_die");
@@ -1362,7 +1420,15 @@ function updateLoop() {
 
   troops.forEach(t => {
     if (t.cooldown > 0) t.cooldown--;
-    if (t.attackAnim > 0) t.attackAnim--;
+    if (t.attackAnim > 0) {
+      t.attackAnim--;
+      // Lepaskan anak panah tepat saat masuk ke Pose 4 (attackAnim === 8)
+      if (t.type === "archer" && t.attackAnim === 8 && t.pendingShot) {
+        SoundFX.play("arrow");
+        projectiles.push(t.pendingShot);
+        t.pendingShot = null;
+      }
+    }
     if (t.hitFlash > 0) t.hitFlash--;
 
     let target = null;
@@ -1406,12 +1472,12 @@ function updateLoop() {
             life: 10
           });
         } else {
-          SoundFX.play("arrow");
-          projectiles.push({
+          // Simpan tembakan panah untuk dilepas tepat saat animasi masuk Pose 4
+          t.pendingShot = {
             type: "arrow", x: t.x, y: t.y,
             tx: target.gx + 0.5, ty: target.gy + 0.5,
-            targetBuilding: target, speed: 0.22, damage: t.damage
-          });
+            targetBuilding: target, speed: 0.24, damage: t.damage
+          };
         }
       }
     }
