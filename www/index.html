@@ -3,88 +3,263 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CoC Beta</title>
+  <title>CoC Beta 3D</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    body {
-      background: #1b2618;
-      color: #fff;
-      font-family: sans-serif;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
+    html, body {
+      width: 100%;
+      height: 100%;
       overflow: hidden;
+      background: #1b3314;
+      color: #fff;
+      font-family: 'Segoe UI', Roboto, sans-serif;
     }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle at center, #3b6e28 0%, #1a3312 100%);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+
+    /* HUD ATAS (LANSKAP) */
     #hud-top {
+      position: absolute;
+      top: 0; left: 0; right: 0;
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      padding: 10px 14px;
-      background: #111810;
-      border-bottom: 2px solid #3a5233;
-      font-size: 14px;
-      font-weight: bold;
+      align-items: flex-start;
+      padding: 8px 12px;
+      pointer-events: none;
+      z-index: 10;
     }
-    .res-gold { color: #ffd700; }
-    .res-elixir { color: #e066ff; }
+    .top-left, .top-right {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .pill {
+      background: rgba(20, 14, 8, 0.85);
+      border: 1.5px solid #6e4b2a;
+      border-radius: 14px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .gold-txt { color: #ffd700; }
+    .elixir-txt { color: #ea80fc; }
+    .camp-txt { color: #4fc3f7; }
     #status-db { font-size: 11px; color: #90ee90; }
-    #canvas-wrap {
-      flex: 1;
+
+    /* HUD BAWAH (LANSKAP) */
+    #hud-bottom {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 8px 12px;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .dock-side {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .dock-center {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      max-width: 62vw;
+      padding: 4px;
+      background: rgba(20, 14, 8, 0.75);
+      border: 1.5px solid #5c3d24;
+      border-radius: 12px;
+      pointer-events: auto;
+    }
+    button {
+      border: 1.5px solid rgba(255,255,255,0.25);
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #fff;
+      background: linear-gradient(180deg, #476e35, #2d4a20);
+      box-shadow: 0 3px 0 #182911;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    button:active { transform: translateY(2px); box-shadow: 0 1px 0 #182911; }
+    button.active {
+      outline: 2px solid #ffd700;
+      background: linear-gradient(180deg, #689f38, #436b21);
+    }
+    .btn-attack {
+      background: linear-gradient(180deg, #d32f2f, #8e1515);
+      box-shadow: 0 3px 0 #4d0808;
+      padding: 10px 14px;
+      font-size: 12px;
+    }
+    .btn-attack.on {
+      background: linear-gradient(180deg, #2e7d32, #1b5e20);
+      box-shadow: 0 3px 0 #0d3310;
+    }
+    .btn-train {
+      background: linear-gradient(180deg, #0288d1, #01579b);
+      box-shadow: 0 3px 0 #002f6c;
+    }
+    .btn-collect {
+      background: linear-gradient(180deg, #f59e0b, #b45309);
+      box-shadow: 0 3px 0 #78350f;
+    }
+    .btn-reset {
+      background: linear-gradient(180deg, #616161, #373737);
+      box-shadow: 0 3px 0 #1c1c1c;
+    }
+    .btn-troop {
+      background: linear-gradient(180deg, #3949ab, #1a237e);
+      box-shadow: 0 3px 0 #0d124a;
+    }
+    .btn-troop.active {
+      outline: 2px solid #4fc3f7;
+      background: linear-gradient(180deg, #5c6bc0, #283593);
+    }
+    .hidden { display: none !important; }
+
+    /* MODAL BARAK (LATIH PASUKAN) */
+    #barracks-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 8px;
+      z-index: 30;
     }
-    canvas {
-      background: #4e8c3a;
-      border: 3px solid #2d4d22;
-      border-radius: 8px;
-      touch-action: manipulation;
+    .modal-card {
+      width: 90%;
+      max-width: 440px;
+      background: linear-gradient(180deg, #2e2014, #1b120b);
+      border: 2px solid #8d6e63;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.8);
     }
-    #hud-bottom {
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #5c3d24;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .train-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      padding: 10px;
-      background: #111810;
-      border-top: 2px solid #3a5233;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
     }
-    button {
-      padding: 10px 6px;
-      border: none;
-      border-radius: 6px;
-      font-weight: bold;
-      font-size: 12px;
-      color: #fff;
-      background: #2f4f2f;
+    .unit-box {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid #5c3d24;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
     }
-    button.active { outline: 2px solid #ffd700; background: #467546; }
-    button.raid-btn { background: #8b2626; }
-    button.collect-btn { background: #b8860b; color: #111; }
+    .unit-box h4 { font-size: 13px; margin-bottom: 4px; color: #ffd700; }
+    .unit-box p { font-size: 11px; color: #ccc; margin-bottom: 8px; }
   </style>
 </head>
 <body>
-  <div id="hud-top">
-    <div>
-      <span class="res-gold">Emas: <span id="gold-val">500</span></span> |
-      <span class="res-elixir">Elixir: <span id="elixir-val">500</span></span>
-    </div>
-    <div id="status-db">Memuat...</div>
-  </div>
-
-  <div id="canvas-wrap">
+  <div id="game-container">
     <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD ATAS -->
+    <div id="hud-top">
+      <div class="top-left">
+        <div class="pill camp-txt">⛺ Pasukan: <span id="camp-count">0/10</span></div>
+        <div class="pill" id="status-db">Memuat...</div>
+      </div>
+      <div class="top-right">
+        <div class="pill gold-txt">🪙 <span id="gold-val">800</span></div>
+        <div class="pill elixir-txt">💧 <span id="elixir-val">600</span></div>
+      </div>
+    </div>
+
+    <!-- HUD BAWAH -->
+    <div id="hud-bottom">
+      <div class="dock-side">
+        <button id="btn-raid" class="btn-attack" onclick="toggleRaidMode()">⚔️ SERANG</button>
+      </div>
+
+      <!-- KARTU BANGUNAN (MODE DESA) -->
+      <div id="build-panel" class="dock-center">
+        <button id="btn-camp" onclick="selectBuild('army_camp')">⛺ Army Camp (150G)</button>
+        <button id="btn-barracks" onclick="selectBuild('barracks')">🏰 Barak (150G)</button>
+        <button id="btn-mine" onclick="selectBuild('gold_mine')">⛏️ Tambang (100G)</button>
+        <button id="btn-collector" onclick="selectBuild('elixir_collector')">⚗️ Elixir (100G)</button>
+        <button id="btn-cannon" onclick="selectBuild('cannon')">💣 Cannon (200G)</button>
+        <button id="btn-wall" onclick="selectBuild('wall')">🧱 Tembok (25G)</button>
+      </div>
+
+      <!-- KARTU PASUKAN TERLATIH (MODE SERANG) -->
+      <div id="troop-panel" class="dock-center hidden">
+        <button id="btn-deploy-barb" class="btn-troop active" onclick="selectDeployTroop('barbarian')">
+          ⚔️ Barbarian (<span id="avail-barb">0</span>)
+        </button>
+        <button id="btn-deploy-arch" class="btn-troop" onclick="selectDeployTroop('archer')">
+          🏹 Archer (<span id="avail-arch">0</span>)
+        </button>
+        <button class="btn-collect" onclick="deployAllPeleton()">
+          🛡️ Turunkan Peleton
+        </button>
+      </div>
+
+      <div class="dock-side" id="village-actions">
+        <button class="btn-train" onclick="openBarracks()">🪖 Barak</button>
+        <button class="btn-collect" onclick="collectResources()">💰 Panen</button>
+        <button class="btn-reset" onclick="resetVillage()">🔄</button>
+      </div>
+    </div>
+
+    <!-- POPUP PELATIHAN PASUKAN DI BARAK -->
+    <div id="barracks-modal" class="hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <strong>🏰 Barak - Latih Pasukan ke Army Camp</strong>
+          <button class="btn-reset" onclick="closeBarracks()">✖ Tutup</button>
+        </div>
+        <div class="train-grid">
+          <div class="unit-box">
+            <h4>⚔️ Barbarian</h4>
+            <p>Kapasitas: 1 | Biaya: 20 Elixir<br>Dimiliki: <strong id="modal-barb">0</strong></p>
+            <button class="btn-train" onclick="trainTroop('barbarian')">+ Latih Barbarian</button>
+          </div>
+          <div class="unit-box">
+            <h4>🏹 Archer</h4>
+            <p>Kapasitas: 1 | Biaya: 25 Elixir<br>Dimiliki: <strong id="modal-arch">0</strong></p>
+            <button class="btn-train" onclick="trainTroop('archer')">+ Latih Archer</button>
+          </div>
+        </div>
+        <p id="barracks-msg" style="font-size:11px; color:#90ee90; text-align:center;">
+          Bangun lebih banyak Army Camp untuk menambah kapasitas pasukan!
+        </p>
+      </div>
+    </div>
   </div>
 
-  <div id="hud-bottom">
-    <button id="btn-mine" onclick="selectBuild('gold_mine')">+ Tambang (100G)</button>
-    <button id="btn-collector" onclick="selectBuild('elixir_collector')">+ Elixir (100G)</button>
-    <button id="btn-cannon" onclick="selectBuild('cannon')">+ Cannon (150G)</button>
-    <button class="collect-btn" onclick="collectResources()">Panen Resource</button>
-    <button id="btn-raid" class="raid-btn" onclick="toggleRaidMode()">Mode Serang: OFF</button>
-    <button onclick="resetVillage()">Reset Desa</button>
-  </div>
-
-  <script type="module" src="game.js"></script>
+  <script src="game.js"></script>
 </body>
 </html>
