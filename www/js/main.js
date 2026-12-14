@@ -8,6 +8,35 @@ let troopIdCounter = 1;
 let pointerState = { down: false, startX: 0, startY: 0, lastX: 0, lastY: 0, dragged: false };
 
 // ==========================================
+// TAMBAH TOMBOL BANGUNAN BARU KE PANEL BAWAH
+// ==========================================
+(function injectExtraBuildButtons() {
+  const panel = document.getElementById("build-panel");
+  if (!panel) return;
+  panel.style.overflowX = "auto";
+  panel.style.maxWidth = "96vw";
+  panel.style.flexWrap = "nowrap";
+
+  const extras = [
+    { type: "gold_storage",   id: "btn-gold-storage",   label: "🪙 Gudang (120)" },
+    { type: "elixir_storage", id: "btn-elixir-storage", label: "💧 Tangki (120)" },
+    { type: "dark_storage",   id: "btn-dark-storage",   label: "🌑 Dark (180)" },
+    { type: "archer_tower",   id: "btn-archer-tower",   label: "🏹 Archer Twr (220)" },
+    { type: "dragon_tower",   id: "btn-dragon-tower",   label: "🐉 Dragon Twr (300)" }
+  ];
+
+  extras.forEach(item => {
+    if (document.getElementById(item.id)) return;
+    const btn = document.createElement("button");
+    btn.id = item.id;
+    btn.textContent = item.label;
+    btn.style.whiteSpace = "nowrap";
+    btn.onclick = () => window.selectBuild(item.type);
+    panel.appendChild(btn);
+  });
+})();
+
+// ==========================================
 // PANEL POPUP UPGRADE TOWN HALL OTOMATIS
 // ==========================================
 (function injectTownHallModal() {
@@ -93,7 +122,7 @@ window.openTownHall = function () {
       msgEl.textContent = "⚠️ Gold belum cukup! Panen Tambang Emas dulu.";
       msgEl.style.color = "#ff8a80";
     } else {
-      msgEl.textContent = "Siap di-upgrade ke tampilan baru!";
+      msgEl.textContent = "Semua bangunan otomatis berevolusi mengikuti TH!";
       msgEl.style.color = "#90ee90";
     }
   }
@@ -128,7 +157,17 @@ window.upgradeTownHall = function () {
   th.level = curLvl + 1;
   th.maxHp = nextInfo.maxHp;
   th.hp = nextInfo.maxHp;
-  th.buildProgress = 0.08; // Gambar langsung berubah + Builder memalu dengan perancah
+  th.buildProgress = 0.08;
+
+  // Selaraskan level & kekuatan seluruh bangunan desa mengikuti Town Hall
+  game.buildings.forEach(b => {
+    if (b.type !== "town_hall") {
+      b.level = th.level;
+      const baseHp = (BUILDING_INFO[b.type] && BUILDING_INFO[b.type].maxHp) || b.maxHp;
+      b.maxHp = Math.round(baseHp * (1 + (th.level - 1) * 0.25));
+      b.hp = b.maxHp;
+    }
+  });
 
   game.builder.tx = th.gx + 0.95;
   game.builder.ty = th.gy + 0.95;
@@ -160,11 +199,17 @@ window.selectBuild = function (type) {
     barracks: "btn-barracks",
     gold_mine: "btn-mine",
     elixir_collector: "btn-collector",
+    gold_storage: "btn-gold-storage",
+    elixir_storage: "btn-elixir-storage",
+    dark_storage: "btn-dark-storage",
     cannon: "btn-cannon",
+    archer_tower: "btn-archer-tower",
+    dragon_tower: "btn-dragon-tower",
     wall: "btn-wall"
   };
   if (game.selectedBuildingType && mapBtn[game.selectedBuildingType]) {
-    document.getElementById(mapBtn[game.selectedBuildingType]).classList.add("active");
+    const el = document.getElementById(mapBtn[game.selectedBuildingType]);
+    if (el) el.classList.add("active");
   }
 };
 
@@ -314,10 +359,10 @@ window.resetVillage = function () {
   game.troops = [];
   game.projectiles = [];
   game.slashEffects = [];
-  game.camera = { zoom: 1.45, offsetX: 0, offsetY: 0 };
+  game.camera = { zoom: 1.18, offsetX: 0, offsetY: -25 };
   updateIsoMetrics();
-  game.gold = 800;
-  game.elixir = 600;
+  game.gold = 900;
+  game.elixir = 700;
   game.army = { barbarian: 4, archer: 2 };
   game.buildings = createInitialBuildings();
   saveGame();
@@ -360,10 +405,17 @@ function applyDamageToBuilding(b, dmg, hitColor) {
 }
 
 function updateSimulation(frameCount) {
+  const defenseTypes = {
+    cannon:       { range: 5.0, rate: 42, proj: "cannonball", speed: 0.16, damage: 30, fx: "cannon" },
+    archer_tower: { range: 6.2, rate: 32, proj: "arrow",      speed: 0.24, damage: 20, fx: "arrow" },
+    dragon_tower: { range: 5.5, rate: 46, proj: "dragonfire", speed: 0.18, damage: 38, fx: "cannon" }
+  };
+
   game.buildings.forEach(b => {
-    if (b.hp > 0 && b.type === "cannon" && game.raidMode && game.troops.length > 0) {
+    const def = defenseTypes[b.type];
+    if (b.hp > 0 && def && game.raidMode && game.troops.length > 0) {
       let nearest = null;
-      let bestDist = 5.0;
+      let bestDist = def.range;
       game.troops.forEach(t => {
         const d = Math.hypot(t.x - (b.gx + 0.5), t.y - (b.gy + 0.5));
         if (d < bestDist) { bestDist = d; nearest = t; }
@@ -374,15 +426,15 @@ function updateSimulation(frameCount) {
         const tPos = gridToScreen(nearest.x, nearest.y);
         b.angle = Math.atan2(tPos.y - cPos.y, tPos.x - cPos.x);
 
-        if (frameCount % 42 === 0) {
+        if (frameCount % def.rate === 0) {
           b.recoil = 6;
-          SoundFX.play("cannon");
+          SoundFX.play(def.fx);
           spawnParticles(b.gx + 0.5, b.gy + 0.5, "#ffab40", 5);
           game.projectiles.push({
-            type: "cannonball",
+            type: def.proj,
             x: b.gx + 0.5, y: b.gy + 0.5,
             tx: nearest.x, ty: nearest.y,
-            targetTroop: nearest, speed: 0.16, damage: 30
+            targetTroop: nearest, speed: def.speed, damage: def.damage
           });
         }
       }
@@ -610,14 +662,18 @@ canvas.addEventListener("pointerup", (e) => {
 
   const occupied = game.buildings.some(b => b.gx === gx && b.gy === gy);
   const info = BUILDING_INFO[game.selectedBuildingType];
+  const th = game.buildings.find(b => b.type === "town_hall");
+  const curThLvl = (th && th.level) || 1;
+
   if (!occupied && game.gold >= info.cost) {
     game.gold -= info.cost;
+    const scaledHp = Math.round(info.maxHp * (1 + (curThLvl - 1) * 0.25));
     game.buildings.push({
       type: game.selectedBuildingType,
-      level: 1,
+      level: curThLvl,
       gx, gy,
-      hp: info.maxHp,
-      maxHp: info.maxHp,
+      hp: scaledHp,
+      maxHp: scaledHp,
       angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false,
       buildProgress: 0.05
     });

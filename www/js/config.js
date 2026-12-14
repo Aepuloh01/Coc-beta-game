@@ -21,13 +21,18 @@ export const TOWNHALL_LEVELS = [
 ];
 
 export const BUILDING_INFO = {
-  town_hall:        { name: "Town Hall", cost: 0,   maxHp: 700 },
-  army_camp:        { name: "Army Camp", cost: 150, maxHp: 250 },
-  barracks:         { name: "Barak",     cost: 150, maxHp: 280 },
-  gold_mine:        { name: "Tambang",   cost: 100, maxHp: 220 },
-  elixir_collector: { name: "Elixir",    cost: 100, maxHp: 220 },
-  cannon:           { name: "Cannon",    cost: 200, maxHp: 350 },
-  wall:             { name: "Tembok",    cost: 25,  maxHp: 200 }
+  town_hall:        { name: "Town Hall",     cost: 0,   maxHp: 700 },
+  army_camp:        { name: "Army Camp",     cost: 150, maxHp: 250 },
+  barracks:         { name: "Barak",         cost: 150, maxHp: 280 },
+  gold_mine:        { name: "Tambang Gold",  cost: 100, maxHp: 220 },
+  elixir_collector: { name: "Pompa Elixir",  cost: 100, maxHp: 220 },
+  gold_storage:     { name: "Gudang Gold",   cost: 120, maxHp: 320 },
+  elixir_storage:   { name: "Gudang Elixir", cost: 120, maxHp: 320 },
+  dark_storage:     { name: "Dark Storage",  cost: 180, maxHp: 360 },
+  cannon:           { name: "Cannon",        cost: 200, maxHp: 350 },
+  archer_tower:     { name: "Archer Tower",  cost: 220, maxHp: 340 },
+  dragon_tower:     { name: "Dragon Tower",  cost: 300, maxHp: 420 },
+  wall:             { name: "Tembok",        cost: 25,  maxHp: 200 }
 };
 
 export const TROOP_STATS = {
@@ -51,15 +56,17 @@ export const BORDER_TREES = [
 
 export function createInitialBuildings() {
   return [
-    { type: "town_hall", level: 1, gx: 7, gy: 7, hp: 700, maxHp: 700, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
-    { type: "army_camp", level: 1, gx: 5, gy: 9, hp: 250, maxHp: 250, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
-    { type: "barracks",  level: 1, gx: 9, gy: 5, hp: 280, maxHp: 280, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 }
+    { type: "town_hall",      level: 1, gx: 7, gy: 7, hp: 700, maxHp: 700, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
+    { type: "army_camp",      level: 1, gx: 5, gy: 9, hp: 250, maxHp: 250, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
+    { type: "barracks",       level: 1, gx: 9, gy: 5, hp: 280, maxHp: 280, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
+    { type: "gold_storage",   level: 1, gx: 6, gy: 5, hp: 320, maxHp: 320, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
+    { type: "elixir_storage", level: 1, gx: 9, gy: 8, hp: 320, maxHp: 320, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 }
   ];
 }
 
 export const game = {
-  gold: 800,
-  elixir: 600,
+  gold: 900,
+  elixir: 700,
   army: { barbarian: 4, archer: 2 },
   buildings: createInitialBuildings(),
   selectedBuildingType: null,

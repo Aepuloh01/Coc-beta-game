@@ -1,18 +1,30 @@
 import { GRID_SIZE, TOWNHALL_LEVELS, BORDER_TREES, game } from "./config.js";
-import { ANIM_DIRS, VILLAGE_BG_IMG, TOWNHALL_SPRITES, ARCHER_LPC_ANIMS, SPRITE_SCALE, getReadySprite } from "./sprites.js";
+import {
+  ANIM_DIRS,
+  VILLAGE_BG_IMG,
+  TOWNHALL_SPRITES,
+  BUILDING_LEVEL_SPRITES,
+  ARCHER_LPC_ANIMS,
+  SPRITE_SCALE,
+  getReadySprite
+} from "./sprites.js";
 
 export const canvas = document.getElementById("gameCanvas");
 export const ctx = canvas.getContext("2d");
 export const isoMetrics = { tw: 52, th: 26, originX: 400, originY: 60 };
 
-// Kalibrasi koordinat padang rumput tengah pada gambar village_bg.jpg
 const BG_CALIBRATION = {
-  topU: 0.405,    // Posisi sudut atas petak (0,0) di padang rumput
+  topU: 0.405,
   topV: 0.435,
-  spanU: 0.545    // Lebar diagonal 16 petak di dalam padang rumput
+  spanU: 0.545
 };
 
 let bgDrawBounds = null;
+
+export function getTownHallLevel() {
+  const th = game.buildings.find(b => b.type === "town_hall");
+  return Math.max(1, Math.min(8, (th && th.level) || 1));
+}
 
 export function updateIsoMetrics() {
   canvas.width = window.innerWidth;
@@ -111,9 +123,6 @@ function drawIsoPrism(gx, gy, scaleW, heightPx, colTop, colLeft, colRight, shake
   return { center, hw, hh, tTop, tRight, tBot, tLeft, bRight, bBot, bLeft };
 }
 
-// ==========================================
-// ALAS BAYANGAN LEMBUT AGAR BANGUNAN MENYATU DENGAN RUMPUT
-// ==========================================
 function drawBuildingFootprint(gx, gy, scale = 0.95) {
   const { tw, th } = isoMetrics;
   const c = gridToScreen(gx + 0.5, gy + 0.5);
@@ -130,12 +139,42 @@ function drawBuildingFootprint(gx, gy, scale = 0.95) {
 }
 
 // ==========================================
+// RENDERER UMUM UNTUK SPRITE BANGUNAN PER LEVEL TH
+// ==========================================
+function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, shakeX, flash) {
+  const { tw, th } = isoMetrics;
+  const center = gridToScreen(b.gx + 0.5, b.gy + 0.5);
+  center.x += shakeX;
+
+  const drawW = tw * scaleMult;
+  const drawH = drawW * (spriteCanvas.height / spriteCanvas.width);
+  const drawX = center.x - drawW * 0.5;
+  const drawY = center.y + th * yAnchorOffset - drawH;
+
+  // Bayangan kontak lembut menyatu di rumput
+  const shGrad = ctx.createRadialGradient(center.x, center.y + th * 0.16, 3, center.x, center.y + th * 0.18, drawW * 0.44);
+  shGrad.addColorStop(0, "rgba(18, 42, 10, 0.42)");
+  shGrad.addColorStop(1, "rgba(18, 42, 10, 0)");
+  ctx.fillStyle = shGrad;
+  ctx.beginPath();
+  ctx.ellipse(center.x, center.y + th * 0.18, drawW * 0.44, th * 0.46, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  if (flash) ctx.filter = "brightness(1.8)";
+  ctx.drawImage(spriteCanvas, drawX, drawY, drawW, drawH);
+  ctx.filter = "none";
+  ctx.restore();
+
+  return { center, drawX, drawY, drawW, drawH };
+}
+
+// ==========================================
 // LATAR GAMBAR AIR TERJUN & PADANG RUMPUT + ANIMASI HIDUP
 // ==========================================
 function drawAnimatedEnvironment(frameCount) {
   const { tw, th } = isoMetrics;
 
-  // Warna dasar hutan gelap di luar batas jika di-zoom sangat jauh
   ctx.fillStyle = "#193818";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -143,7 +182,6 @@ function drawAnimatedEnvironment(frameCount) {
     const img = VILLAGE_BG_IMG;
     const topCorner = gridToScreen(0, 0);
 
-    // Hitung skala gambar latar agar 16 petak pas berada di tengah hamparan rumput
     const drawW = (GRID_SIZE * tw) / BG_CALIBRATION.spanU;
     const drawH = drawW * (img.naturalHeight / img.naturalWidth);
     const drawX = topCorner.x - BG_CALIBRATION.topU * drawW;
@@ -152,7 +190,7 @@ function drawAnimatedEnvironment(frameCount) {
     bgDrawBounds = { x: drawX, y: drawY, w: drawW, h: drawH };
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    // 1. Efek animasi percikan kabut & riak kolam air terjun
+    // Percikan kabut & riak kolam air terjun
     const splashPos = bgNormToScreen(0.665, 0.375);
     const splashPulse = Math.sin(frameCount * 0.14) * 3;
     const mistGrad = ctx.createRadialGradient(
@@ -167,7 +205,6 @@ function drawAnimatedEnvironment(frameCount) {
     ctx.ellipse(splashPos.x, splashPos.y, tw * 0.75 + splashPulse, th * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Buih lingkaran air terjun berdenyut
     const ringT = (frameCount % 45) / 45;
     ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - ringT) * 0.45})`;
     ctx.lineWidth = 1.6;
@@ -175,7 +212,7 @@ function drawAnimatedEnvironment(frameCount) {
     ctx.ellipse(splashPos.x, splashPos.y + 3, tw * (0.2 + ringT * 0.55), th * (0.15 + ringT * 0.38), 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 2. Kilau arus sungai mengalir di sisi kanan-bawah
+    // Kilau arus sungai
     const riverPoints = [
       { u: 0.715, v: 0.495 },
       { u: 0.765, v: 0.575 },
@@ -194,7 +231,7 @@ function drawAnimatedEnvironment(frameCount) {
       ctx.stroke();
     });
 
-    // 3. Helai rumput halus bergoyang di padang rumput tengah
+    // Helai rumput halus bergoyang
     const windSway = Math.sin(frameCount * 0.05) * (tw * 0.04);
     for (let y = 1; y < GRID_SIZE - 1; y += 2) {
       for (let x = 1; x < GRID_SIZE - 1; x += 2) {
@@ -212,7 +249,6 @@ function drawAnimatedEnvironment(frameCount) {
       }
     }
   } else {
-    // Fallback jika gambar village_bg.jpg belum dimuat
     bgDrawBounds = null;
     for (let y = 0; y < GRID_SIZE; y++) {
       for (let x = 0; x < GRID_SIZE; x++) {
@@ -221,7 +257,6 @@ function drawAnimatedEnvironment(frameCount) {
     }
   }
 
-  // Tampilkan garis petak halus HANYA saat pemain sedang memilih posisi bangunan baru
   const showGrid = Boolean(game.selectedBuildingType && !game.raidMode);
   if (showGrid) {
     for (let y = 0; y < GRID_SIZE; y++) {
@@ -243,7 +278,6 @@ function drawAnimatedEnvironment(frameCount) {
 }
 
 function drawSunlightAndMotes(frameCount) {
-  // Serbuk cahaya & kelopak bunga putih melayang lembut tertiup angin
   for (let i = 0; i < 14; i++) {
     const px = ((i * 113 + frameCount * 0.28) % canvas.width);
     const py = ((i * 71 + Math.sin(frameCount * 0.02 + i) * 26 + frameCount * 0.14) % canvas.height);
@@ -286,41 +320,23 @@ function drawButterflies(frameCount) {
 }
 
 // ==========================================
-// TOWN HALL (GAMBAR EVOLUSI LEVEL 1-8 + EFEK HIDUP)
+// TOWN HALL (LEVEL 1 - 8)
 // ==========================================
 function drawTownHall3D(b, frameCount, shakeX, flash) {
   const { tw, th } = isoMetrics;
   const center = gridToScreen(b.gx + 0.5, b.gy + 0.5);
   center.x += shakeX;
 
-  const lvl = Math.max(1, Math.min(8, b.level || 1));
+  const lvl = getTownHallLevel();
   const lvlInfo = TOWNHALL_LEVELS[lvl - 1];
   const spriteCanvas = TOWNHALL_SPRITES[lvl - 1];
 
   if (spriteCanvas) {
-    const drawW = tw * (lvlInfo ? lvlInfo.scale : 1.55);
-    const drawH = drawW * (spriteCanvas.height / spriteCanvas.width);
-    const drawX = center.x - drawW * 0.5;
-    const drawY = center.y + th * 0.52 - drawH;
-
-    // Bayangan kontak lembut menyatu dengan rumput
-    const shGrad = ctx.createRadialGradient(center.x, center.y + th * 0.22, 4, center.x, center.y + th * 0.24, drawW * 0.46);
-    shGrad.addColorStop(0, "rgba(18, 42, 10, 0.38)");
-    shGrad.addColorStop(1, "rgba(18, 42, 10, 0)");
-    ctx.fillStyle = shGrad;
-    ctx.beginPath();
-    ctx.ellipse(center.x, center.y + th * 0.24, drawW * 0.46, th * 0.54, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    if (flash) ctx.filter = "brightness(1.8)";
-    ctx.drawImage(spriteCanvas, drawX, drawY, drawW, drawH);
-    ctx.filter = "none";
-    ctx.restore();
+    const info = drawLeveledSpriteBuilding(b, spriteCanvas, lvlInfo ? lvlInfo.scale : 1.55, 0.52, shakeX, flash);
 
     if (lvl >= 4) {
       const torchPulse = 0.22 + Math.sin(frameCount * 0.25) * 0.08;
-      const torchX = center.x + drawW * 0.14;
+      const torchX = center.x + info.drawW * 0.14;
       const torchY = center.y + th * 0.16;
       const glow = ctx.createRadialGradient(torchX, torchY, 1, torchX, torchY, tw * 0.22);
       glow.addColorStop(0, `rgba(255, 213, 79, ${torchPulse})`);
@@ -332,7 +348,7 @@ function drawTownHall3D(b, frameCount, shakeX, flash) {
     }
 
     if (lvl >= 2 && frameCount % 18 === 0) {
-      game.smokePuffs.push({ x: center.x - tw * 0.14, y: drawY + drawH * 0.18, r: 2.2, life: 48 });
+      game.smokePuffs.push({ x: center.x - tw * 0.14, y: info.drawY + info.drawH * 0.18, r: 2.2, life: 48 });
     }
 
     if (!game.raidMode) {
@@ -355,109 +371,110 @@ function drawTownHall3D(b, frameCount, shakeX, flash) {
 
   drawBuildingFootprint(b.gx, b.gy, 1.05);
   drawIsoPrism(b.gx, b.gy, 0.92, th * 0.28, "#b0bec5", "#78909c", "#546e7a", shakeX, "#263238");
-  const body = drawIsoPrism(
-    b.gx, b.gy, 0.80, th * 1.15,
-    flash ? "#fff" : "#ffe0b2",
-    flash ? "#ffe082" : "#e6b88a",
-    flash ? "#ffd54f" : "#c4905e",
-    shakeX, "#4e342e"
-  );
-  const apex = { x: body.center.x, y: body.tTop.y - th * 0.8 };
-  drawQuad(body.tLeft, body.tBot, apex, apex, flash ? "#ff8a80" : "#c62828", "#4a0000");
-  drawQuad(body.tBot, body.tRight, apex, apex, flash ? "#ff5252" : "#8e0000", "#3a0000");
+  drawIsoPrism(b.gx, b.gy, 0.80, th * 1.15, flash ? "#fff" : "#ffe0b2", "#e6b88a", "#c4905e", shakeX, "#4e342e");
 }
 
 // ==========================================
-// BARAK, ARMY CAMP, TAMBANG, ELIXIR, CANNON, TEMBOK
+// BANGUNAN EVOLUSI OTOMATIS PER LEVEL TH (1 - 8)
 // ==========================================
 function drawBarracks3D(b, frameCount, shakeX, flash) {
-  const { tw, th } = isoMetrics;
-  const center = gridToScreen(b.gx + 0.5, b.gy + 0.5);
-  center.x += shakeX;
+  const thIdx = getTownHallLevel() - 1;
+  const sprite = BUILDING_LEVEL_SPRITES.barracks[thIdx];
+  if (sprite) {
+    // Skala menyesuaikan ukuran bangunan dari tenda kecil (Lv.1) sampai benteng kristal (Lv.8)
+    const scales = [1.22, 1.26, 1.38, 1.36, 1.42, 1.44, 1.48, 1.54];
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.35, 0.44, shakeX, flash);
+    return;
+  }
 
+  const { th } = isoMetrics;
   drawBuildingFootprint(b.gx, b.gy, 1.0);
+  drawIsoPrism(b.gx, b.gy, 0.80, th * 0.92, flash ? "#fff" : "#bcaaa4", "#8d6e63", "#5d4037", shakeX, "#3e2723");
+}
 
-  drawIsoPrism(b.gx, b.gy, 0.88, th * 0.22, "#90a4ae", "#607d8b", "#455a64", shakeX, "#263238");
-  const base = drawIsoPrism(
-    b.gx, b.gy, 0.80, th * 0.92,
-    flash ? "#fff" : "#bcaaa4",
-    flash ? "#ffe082" : "#8d6e63",
-    flash ? "#ffd54f" : "#5d4037",
-    shakeX, "#3e2723"
-  );
+function drawStorage3D(b, kind, frameCount, shakeX, flash) {
+  const thIdx = getTownHallLevel() - 1;
+  const sprite = BUILDING_LEVEL_SPRITES[kind] && BUILDING_LEVEL_SPRITES[kind][thIdx];
+  if (sprite) {
+    const scales = [0.95, 1.02, 1.06, 1.14, 1.22, 1.28, 1.34, 1.40];
+    const info = drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.15, 0.40, shakeX, flash);
 
-  const doorX = (base.bBot.x + base.bLeft.x) * 0.5;
-  const doorY = (base.bBot.y + base.bLeft.y) * 0.5;
-  ctx.fillStyle = "#ff8a65";
-  ctx.fillRect(doorX - tw * 0.075, doorY - th * 0.54, tw * 0.15, th * 0.54);
-  ctx.strokeStyle = "#3e2723";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(doorX - tw * 0.075, doorY - th * 0.54, tw * 0.15, th * 0.54);
+    // Kilau partikel halus sesuai jenis penyimpanan
+    if (frameCount % 26 === 0) {
+      const col = kind === "gold_storage" ? "#ffd700" : (kind === "elixir_storage" ? "#f48fb1" : "#ce93d8");
+      game.particles.push({
+        x: b.gx + 0.3 + Math.random() * 0.4,
+        y: b.gy + 0.3 + Math.random() * 0.4,
+        vx: 0, vy: -0.015, color: col, life: 16
+      });
+    }
+    return info;
+  }
 
-  const crateX = (base.bBot.x + base.bRight.x) * 0.5;
-  const crateY = (base.bBot.y + base.bRight.y) * 0.5;
-  ctx.fillStyle = "#a1887f";
-  ctx.fillRect(crateX - 4, crateY - 7, 8, 7);
-  ctx.strokeStyle = "#3e2723";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(crateX - 4, crateY - 7, 8, 7);
+  const { th } = isoMetrics;
+  drawBuildingFootprint(b.gx, b.gy, 0.92);
+  const colors = kind === "gold_storage"
+    ? ["#ffd54f", "#ffb300", "#ff8f00"]
+    : (kind === "elixir_storage" ? ["#f48fb1", "#ec407a", "#ad1457"] : ["#9575cd", "#5e35b1", "#311b92"]);
+  drawIsoPrism(b.gx, b.gy, 0.72, th * 0.65, flash ? "#fff" : colors[0], colors[1], colors[2], shakeX, "#263238");
+}
 
-  const apex = { x: base.center.x, y: base.center.y - th * 1.65 };
-  const eaveOver = 1.1;
-  const eLeft = { x: base.center.x - base.hw * eaveOver, y: base.tLeft.y + 2 };
-  const eBot = { x: base.center.x, y: base.tBot.y + 3 };
-  const eRight = { x: base.center.x + base.hw * eaveOver, y: base.tRight.y + 2 };
+function drawArcherTower3D(b, frameCount, shakeX, flash) {
+  const thIdx = getTownHallLevel() - 1;
+  const sprite = BUILDING_LEVEL_SPRITES.archer_tower[thIdx];
+  if (sprite) {
+    const scales = [0.92, 0.96, 1.04, 1.08, 1.14, 1.18, 1.26, 1.34];
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.40, shakeX, flash);
+    return;
+  }
 
-  drawQuad(eLeft, eBot, apex, apex, flash ? "#ffab91" : "#d84315", "#4e342e", 1.2);
-  drawQuad(eBot, eRight, apex, apex, flash ? "#ff8a65" : "#bf360c", "#3e2723", 1.2);
+  const { th } = isoMetrics;
+  drawBuildingFootprint(b.gx, b.gy, 0.9);
+  drawIsoPrism(b.gx, b.gy, 0.68, th * 1.25, flash ? "#fff" : "#d7ccc8", "#8d6e63", "#5d4037", shakeX, "#3e2723");
+}
 
-  const badgeX = base.center.x - tw * 0.08;
-  const badgeY = base.center.y - th * 0.96;
-  ctx.strokeStyle = "#eceff1";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(badgeX - 6, badgeY - 6); ctx.lineTo(badgeX + 6, badgeY + 6);
-  ctx.moveTo(badgeX + 6, badgeY - 6); ctx.lineTo(badgeX - 6, badgeY + 6);
-  ctx.stroke();
+function drawDragonTower3D(b, frameCount, shakeX, flash) {
+  const thIdx = getTownHallLevel() - 1;
+  const sprite = BUILDING_LEVEL_SPRITES.dragon_tower[thIdx];
+  if (sprite) {
+    const scales = [0.98, 1.04, 1.14, 1.18, 1.22, 1.28, 1.44, 1.54];
+    const info = drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.20, 0.42, shakeX, flash);
 
-  ctx.fillStyle = "#c62828";
-  ctx.beginPath();
-  ctx.arc(badgeX, badgeY, Math.max(3, tw * 0.065), 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#ffd700";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+    // Bara api naga melayang mulai TH 6 ke atas
+    if (thIdx >= 5 && frameCount % 16 === 0) {
+      const emberCol = thIdx === 7 ? "#80d8ff" : "#ff9100";
+      game.particles.push({
+        x: b.gx + 0.55, y: b.gy + 0.45,
+        vx: 0.012, vy: -0.018, color: emberCol, life: 18
+      });
+    }
+    return info;
+  }
 
-  const wave = Math.sin(frameCount * 0.18) * 3.2;
-  ctx.strokeStyle = "#ffd700";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(apex.x, apex.y);
-  ctx.lineTo(apex.x, apex.y - th * 0.68);
-  ctx.stroke();
+  const { th } = isoMetrics;
+  drawBuildingFootprint(b.gx, b.gy, 0.95);
+  drawIsoPrism(b.gx, b.gy, 0.72, th * 1.35, flash ? "#fff" : "#ff8a65", "#d84315", "#bf360c", shakeX, "#3e2723");
+}
 
-  ctx.fillStyle = "#ffca28";
-  ctx.beginPath();
-  ctx.moveTo(apex.x, apex.y - th * 0.68);
-  ctx.quadraticCurveTo(apex.x + 6, apex.y - th * 0.64 + wave, apex.x + 13, apex.y - th * 0.54 + wave);
-  ctx.lineTo(apex.x, apex.y - th * 0.42);
-  ctx.closePath();
-  ctx.fill();
+function drawCannon3D(b, center, shakeX, flash) {
+  const thIdx = getTownHallLevel() - 1;
+  const sprite = BUILDING_LEVEL_SPRITES.cannon[thIdx];
+  if (sprite) {
+    const scales = [1.02, 1.05, 1.08, 1.10, 1.12, 1.16, 1.24, 1.28];
+    const recX = -(b.recoil || 0) * 0.45;
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.40, shakeX + recX, flash);
+    return;
+  }
 
-  const dummyPos = gridToScreen(b.gx + 0.92, b.gy + 0.35);
-  const wobble = Math.sin(frameCount * 0.09) * 1.4;
-  ctx.strokeStyle = "#4e342e";
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(dummyPos.x, dummyPos.y);
-  ctx.lineTo(dummyPos.x + wobble, dummyPos.y - th * 0.5);
-  ctx.moveTo(dummyPos.x - 4.5 + wobble, dummyPos.y - th * 0.34);
-  ctx.lineTo(dummyPos.x + 4.5 + wobble, dummyPos.y - th * 0.34);
-  ctx.stroke();
-  ctx.fillStyle = "#e6b88a";
-  ctx.beginPath();
-  ctx.arc(dummyPos.x + wobble, dummyPos.y - th * 0.54, 2.8, 0, Math.PI * 2);
-  ctx.fill();
+  const { tw, th } = isoMetrics;
+  drawBuildingFootprint(b.gx, b.gy, 0.94);
+  drawIsoPrism(b.gx, b.gy, 0.72, th * 0.36, flash ? "#fff" : "#8d6e63", "#5d4037", "#3e2723", shakeX, "#261815");
+  ctx.save();
+  ctx.translate(center.x, center.y - th * 0.44);
+  ctx.rotate(b.angle || 0);
+  ctx.fillStyle = "#37474f";
+  ctx.fillRect(-tw * 0.12, -th * 0.22, tw * 0.46, th * 0.44);
+  ctx.restore();
 }
 
 function drawArmyCamp3D(b, frameCount, center, flash) {
@@ -491,18 +508,6 @@ function drawArmyCamp3D(b, frameCount, center, flash) {
   ctx.fillStyle = "#fff59d";
   ctx.beginPath();
   ctx.arc(center.x, center.y - 7 - flicker * 0.5, th * 0.12, 0, Math.PI * 2);
-  ctx.fill();
-
-  const rack = gridToScreen(b.gx + 0.18, b.gy + 0.25);
-  ctx.strokeStyle = "#5d4037";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(rack.x - 2, rack.y); ctx.lineTo(rack.x - 4, rack.y - th * 0.55);
-  ctx.moveTo(rack.x + 2, rack.y); ctx.lineTo(rack.x + 4, rack.y - th * 0.55);
-  ctx.stroke();
-  ctx.fillStyle = "#b71c1c";
-  ctx.beginPath();
-  ctx.arc(rack.x, rack.y - th * 0.25, 3, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -584,38 +589,6 @@ function drawElixirCollector3D(b, frameCount, center, shakeX, flash) {
   ctx.strokeStyle = "#5d4037";
   ctx.lineWidth = 1;
   ctx.strokeRect(tankX - 2, tankY - 4 + pistonOffset, tankW + 4, 4.5);
-}
-
-function drawCannon3D(b, center, shakeX, flash) {
-  const { tw, th } = isoMetrics;
-  drawBuildingFootprint(b.gx, b.gy, 0.94);
-
-  drawIsoPrism(b.gx, b.gy, 0.72, th * 0.36, flash ? "#fff" : "#8d6e63", "#5d4037", "#3e2723", shakeX, "#261815");
-
-  const pile = gridToScreen(b.gx + 0.85, b.gy + 0.75);
-  ctx.fillStyle = "#263238";
-  ctx.beginPath();
-  ctx.arc(pile.x - 2, pile.y, 2.3, 0, Math.PI * 2);
-  ctx.arc(pile.x + 2, pile.y, 2.3, 0, Math.PI * 2);
-  ctx.arc(pile.x, pile.y - 3, 2.3, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.save();
-  ctx.translate(center.x, center.y - th * 0.44);
-  ctx.rotate(b.angle || 0);
-  const rec = -(b.recoil || 0);
-
-  const barrelGrad = ctx.createLinearGradient(0, -th * 0.24, 0, th * 0.24);
-  barrelGrad.addColorStop(0, "#78909c");
-  barrelGrad.addColorStop(0.35, "#37474f");
-  barrelGrad.addColorStop(1, "#102027");
-
-  ctx.fillStyle = barrelGrad;
-  ctx.fillRect(-tw * 0.12 + rec, -th * 0.22, tw * 0.46, th * 0.44);
-
-  ctx.fillStyle = "#ffca28";
-  ctx.fillRect(tw * 0.28 + rec, -th * 0.25, tw * 0.08, th * 0.50);
-  ctx.restore();
 }
 
 function drawWall3D(b, shakeX, flash) {
@@ -707,6 +680,12 @@ function drawBuilding3D(b, frameCount, isTargeted) {
     drawTownHall3D(b, frameCount, shakeX, flash);
   } else if (b.type === "barracks") {
     drawBarracks3D(b, frameCount, shakeX, flash);
+  } else if (b.type === "gold_storage" || b.type === "elixir_storage" || b.type === "dark_storage") {
+    drawStorage3D(b, b.type, frameCount, shakeX, flash);
+  } else if (b.type === "archer_tower") {
+    drawArcherTower3D(b, frameCount, shakeX, flash);
+  } else if (b.type === "dragon_tower") {
+    drawDragonTower3D(b, frameCount, shakeX, flash);
   } else if (b.type === "army_camp") {
     drawArmyCamp3D(b, frameCount, center, flash);
   } else if (b.type === "gold_mine") {
@@ -1009,6 +988,15 @@ function drawProjectiles() {
       ctx.beginPath();
       ctx.arc(scr.x - 1.2, scr.y - 7.2, 1.4, 0, Math.PI * 2);
       ctx.fill();
+    } else if (p.type === "dragonfire") {
+      const fireGrad = ctx.createRadialGradient(scr.x, scr.y - 8, 1, scr.x, scr.y - 8, 7);
+      fireGrad.addColorStop(0, "#fff59d");
+      fireGrad.addColorStop(0.5, "#ff6d00");
+      fireGrad.addColorStop(1, "rgba(213, 0, 0, 0)");
+      ctx.fillStyle = fireGrad;
+      ctx.beginPath();
+      ctx.arc(scr.x, scr.y - 8, 7, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.save();
       ctx.translate(scr.x, scr.y - 8);
@@ -1046,7 +1034,6 @@ export function renderScene(frameCount) {
   const sortedBuildings = [...game.buildings].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
   sortedBuildings.forEach(b => drawBuilding3D(b, frameCount, targetedBuildings.has(b)));
 
-  // Gambar pohon bawaan hanya jika gambar latar belum dimuat
   if (!VILLAGE_BG_IMG) {
     BORDER_TREES.forEach(t => drawTree3D(t, frameCount));
   }
