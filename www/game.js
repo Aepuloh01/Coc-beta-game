@@ -274,7 +274,7 @@ window.toggleSound = function () {
 })();
 
 // ==========================================
-// PEMUAT SPRITE SHEET PER FOLDER KARAKTER
+// PEMUAT SPRITE SHEET 4-ARAH (FORMAT FOLDER BARBARIAN)
 // ==========================================
 const UNIT_FOLDERS = ["barbarian", "archer"];
 const ANIM_STATES = ["idle", "run", "attack1", "attack2"];
@@ -293,9 +293,102 @@ UNIT_FOLDERS.forEach(unit => {
   });
 });
 
-// Sprite sheet gabungan 4 pose untuk Archer (Pose 1: Idle, Pose 2: Run, Pose 3: Bidik, Pose 4: Lepas Panah)
-const ARCHER_COMBO_SHEET = new Image();
-ARCHER_COMBO_SHEET.src = "assets/archer/archer_sheet.png";
+// ==========================================
+// PEMBACA OTOMATIS UNIVERSAL LPC SPRITESHEET (64x64 PIXEL ART)
+// ==========================================
+let ARCHER_LPC_ANIMS = null; // Menyimpan animasi 4 arah hasil potong otomatis dari LPC
+
+function buildLpcArcherAnimations(img) {
+  try {
+    const origW = img.naturalWidth || img.width;
+    const origH = img.naturalHeight || img.height;
+    if (!origW || !origH) return;
+
+    // Deteksi apakah ini lembar Universal LPC (tinggi jauh lebih besar dari lebar)
+    if (origH > origW * 1.25) {
+      let cell = 64;
+      if (origW % 64 !== 0) {
+        const cols = (origH / origW > 2.0) ? 18 : 13;
+        cell = origW / cols;
+      }
+
+      const sliceFrames = (row, startCol, count) => {
+        const list = [];
+        for (let i = 0; i < count; i++) {
+          const sx = Math.round((startCol + i) * cell);
+          const sy = Math.round(row * cell);
+          const sw = Math.round(cell);
+          const sh = Math.round(cell);
+          if (sx + sw <= origW && sy + sh <= origH) {
+            const c = document.createElement("canvas");
+            c.width = 64;
+            c.height = 64;
+            const cctx = c.getContext("2d");
+            cctx.imageSmoothingEnabled = false;
+            cctx.drawImage(img, sx, sy, sw, sh, 0, 0, 64, 64);
+            list.push(c);
+          }
+        }
+        return list;
+      };
+
+      // Koordinat baku Universal LPC:
+      // Baris 8, 9, 10, 11 = Walk/Run (Up, Left, Down, Right) -> Frame 0 = Idle, Frame 1..8 = Run
+      // Baris 16, 17, 18, 19 = Shoot Bow (Up, Left, Down, Right) -> Frame 0..12 = Menarik & Melepas Panah
+      ARCHER_LPC_ANIMS = {
+        idle: {
+          up:    sliceFrames(8, 0, 1),
+          left:  sliceFrames(9, 0, 1),
+          down:  sliceFrames(10, 0, 1),
+          right: sliceFrames(11, 0, 1)
+        },
+        run: {
+          up:    sliceFrames(8, 1, 8),
+          left:  sliceFrames(9, 1, 8),
+          down:  sliceFrames(10, 1, 8),
+          right: sliceFrames(11, 1, 8)
+        },
+        attack: {
+          up:    sliceFrames(16, 0, 13),
+          left:  sliceFrames(17, 0, 13),
+          down:  sliceFrames(18, 0, 13),
+          right: sliceFrames(19, 0, 13)
+        }
+      };
+    }
+  } catch (e) {}
+}
+
+(function loadArcherLpcSheet() {
+  const candidates = [
+    "assets/archer/archer_sheet.png",
+    "assets/barbarian/archer/archer_sheet.png",
+    "assets/archer/archer.png",
+    "assets/barbarian/archer/archer.png",
+    "assets/archer_sheet.png",
+    "assets/archer.png"
+  ];
+
+  let idx = 0;
+  function tryNext() {
+    if (idx >= candidates.length) return;
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth > 0) {
+        buildLpcArcherAnimations(img);
+      } else {
+        idx++;
+        tryNext();
+      }
+    };
+    img.onerror = () => {
+      idx++;
+      tryNext();
+    };
+    img.src = candidates[idx];
+  }
+  tryNext();
+})();
 
 function getReadySprite(unit, anim, dir) {
   const unitSet = UNIT_SPRITES[unit];
@@ -1036,37 +1129,30 @@ function drawTree3D(gx, gy) {
 }
 
 // ==========================================
-// RENDERER KARAKTER (SPRITE SHEET 4-POSE ARCHER + 4-ARAH BARBARIAN)
+// RENDERER KARAKTER (SPRITE SHEET 4-ARAH BARBARIAN & UNIVERSAL LPC ARCHER)
 // ==========================================
 function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attackCombo, id, frameCount, hpRatio, hitFlash = 0) {
   const pos = gridToScreen(gx, gy);
   const scale = isoMetrics.tw / 36;
   const isAttacking = attackAnim > 0;
+  const dirKey = dir4 || "down";
 
-  // 1. RENDER ARCHER DARI SPRITE SHEET 4 POSE (assets/archer/archer_sheet.png)
-  // Pose 0: Idle | Pose 1: Run | Pose 2: Menarik Busur | Pose 3: Melepas Anak Panah
-  if (type === "archer" && ARCHER_COMBO_SHEET.complete && ARCHER_COMBO_SHEET.naturalWidth > 0) {
-    const totalFrames = 4;
-    const frameW = ARCHER_COMBO_SHEET.naturalWidth / totalFrames;
-    const frameH = ARCHER_COMBO_SHEET.naturalHeight;
-
+  // 1. RENDER ARCHER DARI UNIVERSAL LPC SPRITESHEET (64x64 PIXEL ART 4-ARAH)
+  if (type === "archer" && ARCHER_LPC_ANIMS) {
+    let frames = null;
     let frameIdx = 0;
-    let bounceY = 0;
-    let tilt = 0;
-    let breathY = 1;
 
     if (isAttacking) {
-      // Fase 1 (attackAnim > 8): Pose 3 (menarik busur) | Fase 2 (<= 8): Pose 4 (panah meluncur)
-      frameIdx = attackAnim > 8 ? 2 : 3;
-      if (attackAnim <= 8 && attackAnim > 5) {
-        tilt = -0.05; // Hentakan ringan saat melepas tali busur
+      frames = ARCHER_LPC_ANIMS.attack[dirKey] || ARCHER_LPC_ANIMS.attack.down;
+      if (frames && frames.length > 0) {
+        const progress = Math.min(0.999, Math.max(0, 1 - (attackAnim / 26)));
+        frameIdx = Math.floor(progress * frames.length);
       }
     } else if (isMoving) {
-      frameIdx = 1; // Pose 2 (berlari)
-      const stepWave = Math.sin(frameCount * 0.32 + id);
-      bounceY = Math.abs(stepWave) * -4.5;
-      tilt = stepWave * 0.06;
-
+      frames = ARCHER_LPC_ANIMS.run[dirKey] || ARCHER_LPC_ANIMS.run.down;
+      if (frames && frames.length > 0) {
+        frameIdx = Math.floor((frameCount * 0.25 + id) % frames.length);
+      }
       if (frameCount % 8 === 0) {
         particles.push({
           x: gx - facing * 0.12, y: gy,
@@ -1075,47 +1161,40 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
         });
       }
     } else {
-      frameIdx = 0; // Pose 1 (berdiri diam)
-      breathY = 1 + Math.sin(frameCount * 0.08 + id) * 0.025;
+      frames = ARCHER_LPC_ANIMS.idle[dirKey] || ARCHER_LPC_ANIMS.idle.down;
+      frameIdx = 0;
     }
 
-    const drawH = isoMetrics.tw * 1.38;
-    const drawW = drawH * (frameW / frameH);
+    if (frames && frames.length > 0) {
+      const cellCanvas = frames[frameIdx % frames.length];
+      const drawH = isoMetrics.tw * 1.65;
+      const drawW = drawH;
 
-    // Bayangan tanah 3D
-    const shadowScale = Math.max(0.7, 1 - Math.abs(bounceY) * 0.04);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
-    ctx.beginPath();
-    ctx.ellipse(pos.x, pos.y + 2, isoMetrics.tw * 0.28 * shadowScale, isoMetrics.th * 0.28 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y + 2, isoMetrics.tw * 0.3, isoMetrics.th * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.save();
-    ctx.translate(pos.x, pos.y + bounceY);
-    // Gambar asli menghadap kanan (facing = 1), dibalik saat bergerak/menembak ke kiri (-1)
-    ctx.scale(facing, breathY);
-    ctx.rotate(tilt);
-    if (hitFlash > 0) ctx.filter = "brightness(1.8)";
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (hitFlash > 0) ctx.filter = "brightness(1.8)";
+      ctx.drawImage(cellCanvas, pos.x - drawW * 0.5, pos.y - drawH * 0.86, drawW, drawH);
+      ctx.filter = "none";
+      ctx.imageSmoothingEnabled = true;
+      ctx.restore();
 
-    ctx.drawImage(
-      ARCHER_COMBO_SHEET,
-      frameIdx * frameW, 0, frameW, frameH,
-      -drawW * 0.5, -drawH * 0.88, drawW, drawH
-    );
-
-    ctx.filter = "none";
-    ctx.restore();
-
-    if (hpRatio < 1) {
-      const bw = 22 * scale;
-      ctx.fillStyle = "rgba(0,0,0,0.8)";
-      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.94, bw, 3.5);
-      ctx.fillStyle = "#4fc3f7";
-      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.94, bw * hpRatio, 3.5);
+      if (hpRatio < 1) {
+        const bw = 22 * scale;
+        ctx.fillStyle = "rgba(0,0,0,0.8)";
+        ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.82, bw, 3.5);
+        ctx.fillStyle = "#4fc3f7";
+        ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.82, bw * hpRatio, 3.5);
+      }
+      return;
     }
-    return;
   }
 
-  // 2. RENDER SPRITE SHEET 4 ARAH (assets/barbarian/... atau assets/archer/...)
+  // 2. RENDER SPRITE SHEET 4-ARAH PER FILE (BARBARIAN)
   let animState = "idle";
   if (isAttacking) {
     animState = attackCombo === 2 ? "attack2" : "attack1";
@@ -1123,7 +1202,7 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     animState = "run";
   }
 
-  const sheetImg = getReadySprite(type, animState, dir4 || "down");
+  const sheetImg = getReadySprite(type, animState, dirKey);
 
   if (sheetImg) {
     const imgW = sheetImg.naturalWidth;
@@ -1182,11 +1261,11 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     return;
   }
 
-  // 3. FALLBACK KERANGKA BERSENDI (Untuk Builder & unit tanpa gambar)
+  // 3. FALLBACK KERANGKA BERSENDI (Untuk Builder)
   const stridePhase = frameCount * 0.28 + id * 1.3;
   const legAngle = isMoving ? Math.sin(stridePhase) * 0.78 : 0.08;
   const bobY = isMoving ? Math.abs(Math.sin(stridePhase)) * -2.6 : Math.sin(frameCount * 0.08 + id) * 0.5;
-  const torsoLean = isMoving ? 0.18 : (isAttacking ? (attackAnim > 10 ? -0.25 : 0.32) : 0.02);
+  const torsoLean = isMoving ? 0.18 : 0.02;
 
   ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
   ctx.beginPath();
@@ -1196,114 +1275,56 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
   ctx.save();
   ctx.translate(pos.x, pos.y + bobY * scale);
   ctx.scale(facing * scale, scale);
-  if (hitFlash > 0) ctx.filter = "brightness(1.8)";
 
   ctx.save();
   ctx.translate(-1, -7);
   ctx.rotate(-legAngle);
-  ctx.fillStyle = type === "archer" ? "#2e5e2e" : "#d99b66";
+  ctx.fillStyle = "#d99b66";
   ctx.fillRect(-1.8, 0, 3.6, 4.5);
   ctx.translate(0, 4.2);
-  ctx.rotate(isMoving ? Math.max(0, Math.sin(stridePhase) * 0.7) : 0);
   ctx.fillStyle = "#4e342e";
   ctx.fillRect(-2, 0, 4.4, 4.2);
   ctx.restore();
 
   ctx.save();
-  ctx.translate(0, -15.5);
-  ctx.rotate(isMoving ? legAngle * 0.85 : -0.2);
-  ctx.fillStyle = type === "archer" ? "#388e3c" : "#e0a370";
-  ctx.fillRect(-1.5, 0, 3.2, 6.5);
-  ctx.restore();
-
-  ctx.save();
   ctx.translate(0, -7.5);
   ctx.rotate(torsoLean);
-
-  if (type === "archer") {
-    ctx.fillStyle = "#2e7d32";
-    ctx.beginPath();
-    ctx.moveTo(-5, 1); ctx.lineTo(-3.8, -9.5); ctx.lineTo(3.8, -9.5); ctx.lineTo(5, 1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#ffd54f";
-    ctx.fillRect(-3.8, -3, 7.6, 1.8);
-  } else {
-    ctx.fillStyle = "#1976d2";
-    ctx.fillRect(-4.2, -9.5, 8.4, 9.5);
-  }
+  ctx.fillStyle = "#1976d2";
+  ctx.fillRect(-4.2, -9.5, 8.4, 9.5);
 
   ctx.save();
   ctx.translate(0.5, -13);
-  ctx.rotate(-torsoLean * 0.5);
   ctx.fillStyle = "#f8c794";
   ctx.beginPath();
   ctx.arc(0, 0, 4.6, 0, Math.PI * 2);
   ctx.fill();
-
-  if (type === "archer") {
-    ctx.fillStyle = "#ec407a";
-    ctx.beginPath();
-    ctx.arc(-0.8, -0.5, 4.8, Math.PI * 0.65, Math.PI * 2.1);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = "#6d4c41";
-    ctx.fillRect(-5, -4.5, 10, 3.5);
-  }
+  ctx.fillStyle = "#6d4c41";
+  ctx.fillRect(-5, -4.5, 10, 3.5);
   ctx.fillStyle = "#111";
   ctx.fillRect(2.2, -1.2, 1.5, 1.5);
   ctx.restore();
 
   ctx.save();
   ctx.translate(0.5, -8);
-  if (type === "archer") {
-    const aimAngle = isAttacking ? -0.15 : (isMoving ? -legAngle * 0.6 : 0.1);
-    ctx.rotate(aimAngle);
-    ctx.fillStyle = "#f8c794";
-    ctx.fillRect(0, -1.5, 6.5, 2.8);
-    ctx.strokeStyle = "#8d6e63";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(6.5, 0, 6, -1.3, 1.3);
-    ctx.stroke();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(7.5, -5.8);
-    ctx.lineTo(isAttacking && attackAnim > 8 ? 3 : 6.5, 0);
-    ctx.lineTo(7.5, 5.8);
-    ctx.stroke();
-  } else {
-    ctx.rotate(Math.sin(frameCount * 0.15) * 0.4);
-    ctx.fillStyle = "#8d6e63";
-    ctx.fillRect(0, -1, 7, 2);
-    ctx.fillStyle = "#90a4ae";
-    ctx.fillRect(5.5, -3, 3, 6);
-  }
+  ctx.rotate(Math.sin(frameCount * 0.15) * 0.4);
+  ctx.fillStyle = "#8d6e63";
+  ctx.fillRect(0, -1, 7, 2);
+  ctx.fillStyle = "#90a4ae";
+  ctx.fillRect(5.5, -3, 3, 6);
   ctx.restore();
   ctx.restore();
 
   ctx.save();
   ctx.translate(1, -7);
   ctx.rotate(legAngle);
-  ctx.fillStyle = type === "archer" ? "#388e3c" : "#f4b982";
+  ctx.fillStyle = "#f4b982";
   ctx.fillRect(-1.8, 0, 3.6, 4.5);
   ctx.translate(0, 4.2);
-  ctx.rotate(isMoving ? Math.max(0, -Math.sin(stridePhase) * 0.7) : 0);
   ctx.fillStyle = "#5d4037";
   ctx.fillRect(-2, 0, 4.4, 4.2);
   ctx.restore();
 
-  ctx.filter = "none";
   ctx.restore();
-
-  if (hpRatio < 1) {
-    const bw = 18 * scale;
-    ctx.fillStyle = "rgba(0,0,0,0.8)";
-    ctx.fillRect(pos.x - bw / 2, pos.y - 25 * scale, bw, 3.2);
-    ctx.fillStyle = "#4fc3f7";
-    ctx.fillRect(pos.x - bw / 2, pos.y - 25 * scale, bw * hpRatio, 3.2);
-  }
 }
 
 function drawCampTroops(frameCount) {
@@ -1405,7 +1426,6 @@ function updateLoop() {
     drawHumanSprite(builder.x, builder.y, "builder", builder.facing, builder.dir, dist > 0.1, 0, 1, 999, frameCount, 1);
   }
 
-  // Cek pasukan yang gugur (HP <= 0)
   troops.forEach(t => {
     if (t.hp <= 0) {
       SoundFX.play("troop_die");
@@ -1422,7 +1442,7 @@ function updateLoop() {
     if (t.cooldown > 0) t.cooldown--;
     if (t.attackAnim > 0) {
       t.attackAnim--;
-      // Lepaskan anak panah tepat saat masuk ke Pose 4 (attackAnim === 8)
+      // Lepaskan anak panah tepat pada frame ke-9 saat tali busur dilepas
       if (t.type === "archer" && t.attackAnim === 8 && t.pendingShot) {
         SoundFX.play("arrow");
         projectiles.push(t.pendingShot);
@@ -1458,8 +1478,8 @@ function updateLoop() {
         t.x += (dx / minDist) * t.speed;
         t.y += (dy / minDist) * t.speed;
       } else if (t.cooldown <= 0) {
-        t.cooldown = 36;
-        t.attackAnim = 18;
+        t.cooldown = 38;
+        t.attackAnim = t.type === "archer" ? 26 : 18;
         t.attackCombo = t.attackCombo === 1 ? 2 : 1;
 
         if (t.type === "barbarian") {
@@ -1472,7 +1492,6 @@ function updateLoop() {
             life: 10
           });
         } else {
-          // Simpan tembakan panah untuk dilepas tepat saat animasi masuk Pose 4
           t.pendingShot = {
             type: "arrow", x: t.x, y: t.y,
             tx: target.gx + 0.5, ty: target.gy + 0.5,
