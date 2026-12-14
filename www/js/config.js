@@ -20,39 +20,28 @@ export const TOWNHALL_LEVELS = [
   { level: 8, name: "Istana Utama (Lv. 8)",    maxHp: 4000, upgradeCost: 0,    scale: 1.88 }
 ];
 
+// maxPerTh = batas maksimal bangunan berdasarkan Town Hall Lv. 1 - Lv. 8
 export const BUILDING_INFO = {
-  town_hall:        { name: "Town Hall",     cost: 0,   maxHp: 700 },
-  army_camp:        { name: "Army Camp",     cost: 150, maxHp: 250 },
-  barracks:         { name: "Barak",         cost: 150, maxHp: 280 },
-  gold_mine:        { name: "Tambang Gold",  cost: 100, maxHp: 220 },
-  elixir_collector: { name: "Pompa Elixir",  cost: 100, maxHp: 220 },
-  gold_storage:     { name: "Gudang Gold",   cost: 120, maxHp: 320 },
-  elixir_storage:   { name: "Gudang Elixir", cost: 120, maxHp: 320 },
-  dark_storage:     { name: "Dark Storage",  cost: 180, maxHp: 360 },
-  cannon:           { name: "Cannon",        cost: 200, maxHp: 350 },
-  archer_tower:     { name: "Archer Tower",  cost: 220, maxHp: 340 },
-  dragon_tower:     { name: "Dragon Tower",  cost: 300, maxHp: 420 },
-  wall:             { name: "Tembok",        cost: 25,  maxHp: 200 }
+  town_hall:        { name: "Town Hall",     cost: 0,   maxHp: 700, category: "utama",    maxPerTh: [1, 1, 1, 1, 1, 1, 1, 1] },
+  army_camp:        { name: "Army Camp",     cost: 150, maxHp: 250, category: "pasukan",  maxPerTh: [1, 2, 2, 3, 3, 4, 4, 4] },
+  barracks:         { name: "Barak",         cost: 150, maxHp: 280, category: "pasukan",  maxPerTh: [1, 1, 2, 2, 2, 3, 3, 3] },
+  gold_mine:        { name: "Tambang Gold",  cost: 100, maxHp: 220, category: "resource", maxPerTh: [1, 2, 3, 3, 4, 4, 5, 5] },
+  elixir_collector: { name: "Pompa Elixir",  cost: 100, maxHp: 220, category: "resource", maxPerTh: [1, 2, 3, 3, 4, 4, 5, 5] },
+  gold_storage:     { name: "Gudang Gold",   cost: 120, maxHp: 320, category: "resource", maxPerTh: [1, 1, 2, 2, 2, 3, 3, 3] },
+  elixir_storage:   { name: "Gudang Elixir", cost: 120, maxHp: 320, category: "resource", maxPerTh: [1, 1, 2, 2, 2, 3, 3, 3] },
+  dark_storage:     { name: "Dark Storage",  cost: 180, maxHp: 360, category: "resource", maxPerTh: [1, 1, 1, 1, 1, 2, 2, 2] },
+  cannon:           { name: "Cannon",        cost: 200, maxHp: 350, category: "defense",  maxPerTh: [1, 2, 2, 3, 3, 4, 4, 5] },
+  archer_tower:     { name: "Archer Tower",  cost: 220, maxHp: 340, category: "defense",  maxPerTh: [1, 1, 2, 2, 3, 3, 4, 4] },
+  dragon_tower:     { name: "Dragon Tower",  cost: 300, maxHp: 420, category: "defense",  maxPerTh: [0, 1, 1, 1, 2, 2, 3, 3] },
+  wall:             { name: "Tembok",        cost: 25,  maxHp: 200, category: "defense",  maxPerTh: [10, 20, 30, 40, 50, 60, 75, 90] }
 };
 
 export const TROOP_STATS = {
-  barbarian: { hp: 130, speed: 0.036, range: 0.72, damage: 22, cost: 20 },
-  archer:    { hp: 75,  speed: 0.042, range: 3.50, damage: 15, cost: 25 }
+  barbarian: { name: "Barbarian", hp: 130, speed: 0.036, range: 0.72, damage: 22, cost: 20, housing: 1 },
+  archer:    { name: "Archer",    hp: 75,  speed: 0.042, range: 3.50, damage: 15, cost: 25, housing: 1 }
 };
 
-export const BORDER_TREES = [
-  { gx: -1.4, gy: 0.5, kind: "pine" }, { gx: -1.6, gy: 3.5, kind: "oak" },
-  { gx: -1.3, gy: 6.8, kind: "pine" }, { gx: -1.7, gy: 10.2, kind: "oak" },
-  { gx: -1.4, gy: 13.8, kind: "pine" },
-  { gx: 16.6, gy: 1.2, kind: "oak" },  { gx: 16.9, gy: 4.6, kind: "pine" },
-  { gx: 16.5, gy: 8.2, kind: "oak" },  { gx: 16.8, gy: 11.8, kind: "pine" },
-  { gx: 16.5, gy: 14.8, kind: "oak" },
-  { gx: 1.2, gy: -1.5, kind: "pine" }, { gx: 4.8, gy: -1.7, kind: "oak" },
-  { gx: 8.5, gy: -1.4, kind: "pine" }, { gx: 12.2, gy: -1.6, kind: "oak" },
-  { gx: 15.0, gy: -1.3, kind: "pine" },
-  { gx: 2.0, gy: 16.3, kind: "oak" },  { gx: 7.5, gy: 16.4, kind: "pine" },
-  { gx: 13.2, gy: 16.3, kind: "oak" }
-];
+export const BORDER_TREES = [];
 
 export function createInitialBuildings() {
   return [
@@ -67,6 +56,7 @@ export function createInitialBuildings() {
 export const game = {
   gold: 900,
   elixir: 700,
+  darkElixir: 150,
   army: { barbarian: 4, archer: 2 },
   buildings: createInitialBuildings(),
   selectedBuildingType: null,
