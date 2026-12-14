@@ -159,7 +159,6 @@ window.upgradeTownHall = function () {
   th.hp = nextInfo.maxHp;
   th.buildProgress = 0.08;
 
-  // Selaraskan level & kekuatan seluruh bangunan desa mengikuti Town Hall
   game.buildings.forEach(b => {
     if (b.type !== "town_hall") {
       b.level = th.level;
@@ -186,7 +185,7 @@ window.upgradeTownHall = function () {
 // ==========================================
 window.changeZoom = function (delta) {
   SoundFX.init();
-  game.camera.zoom = Math.max(0.85, Math.min(2.6, game.camera.zoom + delta));
+  game.camera.zoom = Math.max(0.95, Math.min(2.6, game.camera.zoom + delta));
   updateIsoMetrics();
 };
 
@@ -405,6 +404,19 @@ function applyDamageToBuilding(b, dmg, hitColor) {
 }
 
 function updateSimulation(frameCount) {
+  // Pastikan kamera selalu terkunci ke gambar latar setiap frame
+  updateIsoMetrics();
+
+  // Di mode desa, pulihkan otomatis bangunan rusak/setengah HP dari data simpanan lama
+  if (!game.raidMode) {
+    game.buildings.forEach(b => {
+      if (b.destroyed || b.hp <= 0 || b.hp < b.maxHp) {
+        b.hp = b.maxHp;
+        b.destroyed = false;
+      }
+    });
+  }
+
   const defenseTypes = {
     cannon:       { range: 5.0, rate: 42, proj: "cannonball", speed: 0.16, damage: 30, fx: "cannon" },
     archer_tower: { range: 6.2, rate: 32, proj: "arrow",      speed: 0.24, damage: 20, fx: "arrow" },

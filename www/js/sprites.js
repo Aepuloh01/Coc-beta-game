@@ -21,33 +21,69 @@ UNIT_FOLDERS.forEach(unit => {
 });
 
 // ==========================================
+// PELACAK KESIAPAN ASET AGAR TIDAK FLASH TAMPILAN LAMA
+// ==========================================
+export let ASSETS_READY = false;
+let pendingCriticalLoads = 0;
+
+function trackCriticalLoad(doneCallback) {
+  pendingCriticalLoads++;
+  let finished = false;
+  return () => {
+    if (finished) return;
+    finished = true;
+    pendingCriticalLoads = Math.max(0, pendingCriticalLoads - 1);
+    if (pendingCriticalLoads === 0) ASSETS_READY = true;
+    if (doneCallback) doneCallback();
+  };
+}
+
+// Pengaman maksimal 1.5 detik agar game tidak pernah macet di layar loading
+setTimeout(() => { ASSETS_READY = true; }, 1500);
+
+function loadImageCandidates(candidates, onSuccess, isCritical = false) {
+  const finishLoad = isCritical ? trackCriticalLoad() : null;
+  let idx = 0;
+  function tryNext() {
+    if (idx >= candidates.length) {
+      if (finishLoad) finishLoad();
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (img.naturalWidth > 0) {
+        onSuccess(img);
+        if (finishLoad) finishLoad();
+      } else {
+        idx++;
+        tryNext();
+      }
+    };
+    img.onerror = () => {
+      idx++;
+      tryNext();
+    };
+    img.src = candidates[idx];
+  }
+  tryNext();
+}
+
+// ==========================================
 // PEMUAT LATAR DESA
 // ==========================================
 export let VILLAGE_BG_IMG = null;
 
-(function loadVillageBackground() {
-  const candidates = [
-    "assets/village_bg.jpg",
-    "assets/village_bg.png",
-    "assets/bg.jpg",
-    "assets/bg.png"
-  ];
-  let idx = 0;
-  function tryNext() {
-    if (idx >= candidates.length) return;
-    const img = new Image();
-    img.onload = () => {
-      if (img.naturalWidth > 0) VILLAGE_BG_IMG = img;
-      else { idx++; tryNext(); }
-    };
-    img.onerror = () => { idx++; tryNext(); };
-    img.src = candidates[idx];
-  }
-  tryNext();
-})();
+loadImageCandidates([
+  "assets/village_bg.jpg",
+  "assets/village_bg.png",
+  "assets/bg.jpg",
+  "assets/bg.png"
+], (img) => {
+  VILLAGE_BG_IMG = img;
+}, true);
 
 // ==========================================
-// FUNGSI EKSTRAK SPRITE LATAR HITAM + HAPUS LABEL TEKS
+// FUNGSI EKSTRAK SPRITE LATAR HITAM + HAPUS LABEL TEKS & PIL MERAH
 // ==========================================
 function extractBlackBgSprite(img, u1, v1, u2, v2) {
   const W = img.naturalWidth || img.width;
@@ -78,16 +114,18 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
     }
   }
 
-  // 2. Isolasi komponen utama bangunan (otomatis buang tulisan teks kecil "LVL 1" dll.)
+  // 2. Deteksi komponen terpisah & hanya pertahankan bangunan utama
   const compId = new Int32Array(totalPx);
   const compSizes = [0];
+  const compMaxY = [0];
   const queue = new Int32Array(totalPx);
+  let largestCid = 0;
   let largestSize = 0;
 
   for (let p = 0; p < totalPx; p++) {
     if (data[p * 4 + 3] > 35 && compId[p] === 0) {
       const id = compSizes.length;
-      let head = 0, tail = 0;
+      let head = 0, tail = 0, maxY = 0;
       compId[p] = id;
       queue[tail++] = p;
 
@@ -95,6 +133,7 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
         const cur = queue[head++];
         const cx = cur % sw;
         const cy = (cur - cx) / sw;
+        if (cy > maxY) maxY = cy;
 
         for (let dy = -1; dy <= 1; dy++) {
           const ny = cy + dy;
@@ -111,17 +150,26 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
         }
       }
       compSizes.push(tail);
-      if (tail > largestSize) largestSize = tail;
+      compMaxY.push(maxY);
+      if (tail > largestSize) {
+        largestSize = tail;
+        largestCid = id;
+      }
     }
   }
 
-  const minKeepSize = Math.max(180, largestSize * 0.08);
+  const mainBottomY = compMaxY[largestCid] || sh;
   let minX = sw, minY = sh, maxX = 0, maxY = 0;
 
   for (let p = 0; p < totalPx; p++) {
     const cid = compId[p];
-    if (cid > 0 && compSizes[cid] < minKeepSize) {
-      data[p * 4 + 3] = 0;
+    if (cid > 0 && cid !== largestCid) {
+      // Buang label teks/pil merah di bagian bawah serta objek terpisah kecil
+      const isBelowMain = compMaxY[cid] > mainBottomY - 4;
+      const isTooSmall = compSizes[cid] < largestSize * 0.35;
+      if (isBelowMain || isTooSmall) {
+        data[p * 4 + 3] = 0;
+      }
     }
     if (data[p * 4 + 3] > 20) {
       const px = p % sw;
@@ -143,21 +191,6 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
   cleanCanvas.height = trimH;
   cleanCanvas.getContext("2d").drawImage(rawCanvas, minX, minY, trimW, trimH, 0, 0, trimW, trimH);
   return cleanCanvas;
-}
-
-function loadImageCandidates(candidates, onSuccess) {
-  let idx = 0;
-  function tryNext() {
-    if (idx >= candidates.length) return;
-    const img = new Image();
-    img.onload = () => {
-      if (img.naturalWidth > 0) onSuccess(img);
-      else { idx++; tryNext(); }
-    };
-    img.onerror = () => { idx++; tryNext(); };
-    img.src = candidates[idx];
-  }
-  tryNext();
 }
 
 // ==========================================
@@ -186,67 +219,67 @@ loadImageCandidates(["assets/storages.png", "assets/storages.jpg", "assets/stora
       BUILDING_LEVEL_SPRITES[r.key][col] = extractBlackBgSprite(img, u1, r.v1, u2, r.v2);
     }
   });
-});
+}, true);
 
 // ==========================================
-// 2. ARCHER TOWER (8 TINGKAT EVOLUSI SESUAI LVL TH 1-8)
+// 2. ARCHER TOWER (8 TINGKAT EVOLUSI)
 // ==========================================
 loadImageCandidates(["assets/archer_tower.png", "assets/archer_tower.jpg", "assets/archertower.png"], (img) => {
   const boxes = [
-    [0.02, 0.02, 0.17, 0.33], // TH 1 -> Archer Tower Lvl 1 (Menara rangka kayu)
-    [0.18, 0.02, 0.34, 0.33], // TH 2 -> Archer Tower Lvl 2 (Menara papan kayu)
-    [0.35, 0.02, 0.51, 0.33], // TH 3 -> Archer Tower Lvl 3 (Menara batu beratap)
-    [0.52, 0.01, 0.68, 0.33], // TH 4 -> Archer Tower Lvl 4 (Menara berbendera)
-    [0.69, 0.02, 0.84, 0.36], // TH 5 -> Archer Tower Lvl 5 (Menara benteng batu)
-    [0.02, 0.33, 0.18, 0.62], // TH 6 -> Archer Tower Lvl 6 (Menara atap baja)
-    [0.20, 0.55, 0.40, 0.98], // TH 7 -> Archer Tower Lvl 10 (Menara kristal ungu)
-    [0.79, 0.49, 0.99, 0.98]  // TH 8 -> Archer Tower Lvl 13 (Menara emas megah)
+    [0.02, 0.02, 0.17, 0.33],
+    [0.18, 0.02, 0.34, 0.33],
+    [0.35, 0.02, 0.51, 0.33],
+    [0.52, 0.01, 0.68, 0.33],
+    [0.69, 0.02, 0.84, 0.36],
+    [0.02, 0.33, 0.18, 0.62],
+    [0.20, 0.55, 0.40, 0.98],
+    [0.79, 0.49, 0.99, 0.98]
   ];
   boxes.forEach((b, idx) => {
     BUILDING_LEVEL_SPRITES.archer_tower[idx] = extractBlackBgSprite(img, b[0], b[1], b[2], b[3]);
   });
-});
+}, true);
 
 // ==========================================
-// 3. DRAGON TOWER (8 TINGKAT EVOLUSI SESUAI LVL TH 1-8)
+// 3. DRAGON TOWER (8 TINGKAT EVOLUSI)
 // ==========================================
 loadImageCandidates(["assets/dragon_tower.png", "assets/dragon_tower.jpg", "assets/dragontower.png"], (img) => {
   const boxes = [
-    [0.010, 0.04, 0.145, 0.39], // TH 1 -> Dragon Tower Lvl 1 (Menara kayu bendera naga)
-    [0.145, 0.03, 0.285, 0.39], // TH 2 -> Dragon Tower Lvl 2
-    [0.285, 0.03, 0.430, 0.39], // TH 3 -> Dragon Tower Lvl 3
-    [0.430, 0.03, 0.575, 0.39], // TH 4 -> Dragon Tower Lvl 4 (Patung naga emas)
-    [0.715, 0.03, 0.855, 0.39], // TH 5 -> Dragon Tower Lvl 6 (Patung naga batu)
-    [0.855, 0.02, 0.995, 0.39], // TH 6 -> Dragon Tower Lvl 7 (Naga penyembur api)
-    [0.550, 0.41, 0.760, 0.98], // TH 7 -> Dragon Tower Lvl 12 (Kuil naga emas)
-    [0.760, 0.39, 0.995, 0.98]  // TH 8 -> Dragon Tower Lvl 13 (Benteng naga kristal biru)
+    [0.010, 0.04, 0.145, 0.39],
+    [0.145, 0.03, 0.285, 0.39],
+    [0.285, 0.03, 0.430, 0.39],
+    [0.430, 0.03, 0.575, 0.39],
+    [0.715, 0.03, 0.855, 0.39],
+    [0.855, 0.02, 0.995, 0.39],
+    [0.550, 0.41, 0.760, 0.98],
+    [0.760, 0.39, 0.995, 0.98]
   ];
   boxes.forEach((b, idx) => {
     BUILDING_LEVEL_SPRITES.dragon_tower[idx] = extractBlackBgSprite(img, b[0], b[1], b[2], b[3]);
   });
-});
+}, true);
 
 // ==========================================
-// 4. CANNON (8 TINGKAT EVOLUSI SESUAI LVL TH 1-8)
+// 4. CANNON (8 TINGKAT EVOLUSI)
 // ==========================================
 loadImageCandidates(["assets/cannon.png", "assets/cannon.jpg", "assets/cannons.png"], (img) => {
   const boxes = [
-    [0.010, 0.08, 0.175, 0.48], // TH 1 -> Cannon Lvl 1 (Meriam roda kayu)
-    [0.175, 0.08, 0.340, 0.48], // TH 2 -> Cannon Lvl 2
-    [0.340, 0.08, 0.505, 0.48], // TH 3 -> Cannon Lvl 3
-    [0.505, 0.08, 0.670, 0.48], // TH 4 -> Cannon Lvl 4
-    [0.670, 0.08, 0.835, 0.48], // TH 5 -> Cannon Lvl 5
-    [0.175, 0.52, 0.340, 0.93], // TH 6 -> Cannon Lvl 9 (Meriam cincin emas)
-    [0.670, 0.52, 0.835, 0.93], // TH 7 -> Cannon Lvl 12 (Meriam kepala naga)
-    [0.835, 0.52, 0.995, 0.93]  // TH 8 -> Cannon Lvl 13 (Meriam kristal bercahaya)
+    [0.010, 0.08, 0.175, 0.48],
+    [0.175, 0.08, 0.340, 0.48],
+    [0.340, 0.08, 0.505, 0.48],
+    [0.505, 0.08, 0.670, 0.48],
+    [0.670, 0.08, 0.835, 0.48],
+    [0.175, 0.52, 0.340, 0.93],
+    [0.670, 0.52, 0.835, 0.93],
+    [0.835, 0.52, 0.995, 0.93]
   ];
   boxes.forEach((b, idx) => {
     BUILDING_LEVEL_SPRITES.cannon[idx] = extractBlackBgSprite(img, b[0], b[1], b[2], b[3]);
   });
-});
+}, true);
 
 // ==========================================
-// 5. BARRACKS (8 TINGKAT EVOLUSI SESUAI LVL TH 1-8)
+// 5. BARRACKS (8 TINGKAT EVOLUSI)
 // ==========================================
 loadImageCandidates(["assets/barracks.png", "assets/barracks.jpg", "assets/barrack.png"], (img) => {
   for (let idx = 0; idx < 8; idx++) {
@@ -258,7 +291,7 @@ loadImageCandidates(["assets/barracks.png", "assets/barracks.jpg", "assets/barra
     const v2 = (row + 1) * 0.50 - 0.02;
     BUILDING_LEVEL_SPRITES.barracks[idx] = extractBlackBgSprite(img, u1, v1, u2, v2);
   }
-});
+}, true);
 
 // ==========================================
 // PEMOTONG OTOMATIS TOWN HALL LEVEL 1 - 8
@@ -369,9 +402,7 @@ function sliceTownHallLevels(img) {
         TOWNHALL_SPRITES[idx] = cleanCanvas;
       }
     }
-  } catch (e) {
-    console.warn("Gagal memproses gambar Town Hall:", e);
-  }
+  } catch (e) {}
 }
 
 loadImageCandidates([
@@ -381,7 +412,7 @@ loadImageCandidates([
   "assets/townhall/levels.png",
   "assets/townhall.jpg",
   "assets/townhall.png"
-], sliceTownHallLevels);
+], sliceTownHallLevels, true);
 
 // ==========================================
 // PEMOTONG OTOMATIS UNIVERSAL LPC ARCHER
@@ -450,7 +481,7 @@ loadImageCandidates([
   "assets/barbarian/archer/archer.png",
   "assets/archer_sheet.png",
   "assets/archer.png"
-], buildLpcArcherAnimations);
+], buildLpcArcherAnimations, false);
 
 export function getReadySprite(unit, anim, dir) {
   const unitSet = UNIT_SPRITES[unit];

@@ -1,7 +1,8 @@
-import { GRID_SIZE, TOWNHALL_LEVELS, BORDER_TREES, game } from "./config.js";
+import { GRID_SIZE, TOWNHALL_LEVELS, game } from "./config.js";
 import {
   ANIM_DIRS,
   VILLAGE_BG_IMG,
+  ASSETS_READY,
   TOWNHALL_SPRITES,
   BUILDING_LEVEL_SPRITES,
   ARCHER_LPC_ANIMS,
@@ -30,14 +31,47 @@ export function updateIsoMetrics() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 
+  const aspect = (VILLAGE_BG_IMG && VILLAGE_BG_IMG.naturalWidth > 0)
+    ? (VILLAGE_BG_IMG.naturalHeight / VILLAGE_BG_IMG.naturalWidth)
+    : 0.5625;
+
+  // Hitung batas zoom minimum agar gambar latar selalu menutupi seluruh layar (anti-garis potong)
+  const minTwForWidth = (canvas.width * BG_CALIBRATION.spanU) / GRID_SIZE;
+  const minTwForHeight = (canvas.height * BG_CALIBRATION.spanU) / (GRID_SIZE * aspect);
+  const hardMinTw = Math.max(30, minTwForWidth, minTwForHeight);
+
   const baseDim = Math.max(canvas.width, canvas.height * 0.85);
-  const tw = Math.max(30, (baseDim / GRID_SIZE) * game.camera.zoom);
+  const minZoom = Math.max(0.95, (hardMinTw * GRID_SIZE) / baseDim);
+  game.camera.zoom = Math.max(minZoom, Math.min(2.6, game.camera.zoom));
+
+  const tw = Math.max(hardMinTw, (baseDim / GRID_SIZE) * game.camera.zoom);
   const th = tw * 0.5;
+
+  const drawW = (GRID_SIZE * tw) / BG_CALIBRATION.spanU;
+  const drawH = drawW * aspect;
+
+  // Kunci offsetX & offsetY agar pinggiran gambar latar tidak pernah keluar dari layar
+  const maxOffsetX = BG_CALIBRATION.topU * drawW - canvas.width / 2;
+  const minOffsetX = canvas.width / 2 - (1 - BG_CALIBRATION.topU) * drawW;
+  if (minOffsetX <= maxOffsetX) {
+    game.camera.offsetX = Math.max(minOffsetX, Math.min(maxOffsetX, game.camera.offsetX));
+  } else {
+    game.camera.offsetX = 0;
+  }
+
+  const baseOriginY = (canvas.height - GRID_SIZE * th) / 2 + 10;
+  const maxOffsetY = BG_CALIBRATION.topV * drawH - baseOriginY;
+  const minOffsetY = canvas.height - (1 - BG_CALIBRATION.topV) * drawH - baseOriginY;
+  if (minOffsetY <= maxOffsetY) {
+    game.camera.offsetY = Math.max(minOffsetY, Math.min(maxOffsetY, game.camera.offsetY));
+  } else {
+    game.camera.offsetY = 0;
+  }
 
   isoMetrics.tw = tw;
   isoMetrics.th = th;
   isoMetrics.originX = canvas.width / 2 + game.camera.offsetX;
-  isoMetrics.originY = (canvas.height - GRID_SIZE * th) / 2 + 10 + game.camera.offsetY;
+  isoMetrics.originY = baseOriginY + game.camera.offsetY;
 }
 
 window.addEventListener("resize", updateIsoMetrics);
@@ -138,9 +172,6 @@ function drawBuildingFootprint(gx, gy, scale = 0.95) {
   ctx.fill();
 }
 
-// ==========================================
-// RENDERER UMUM UNTUK SPRITE BANGUNAN PER LEVEL TH
-// ==========================================
 function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, shakeX, flash) {
   const { tw, th } = isoMetrics;
   const center = gridToScreen(b.gx + 0.5, b.gy + 0.5);
@@ -151,7 +182,6 @@ function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, sh
   const drawX = center.x - drawW * 0.5;
   const drawY = center.y + th * yAnchorOffset - drawH;
 
-  // Bayangan kontak lembut menyatu di rumput
   const shGrad = ctx.createRadialGradient(center.x, center.y + th * 0.16, 3, center.x, center.y + th * 0.18, drawW * 0.44);
   shGrad.addColorStop(0, "rgba(18, 42, 10, 0.42)");
   shGrad.addColorStop(1, "rgba(18, 42, 10, 0)");
@@ -174,9 +204,6 @@ function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, sh
 // ==========================================
 function drawAnimatedEnvironment(frameCount) {
   const { tw, th } = isoMetrics;
-
-  ctx.fillStyle = "#193818";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   if (VILLAGE_BG_IMG && VILLAGE_BG_IMG.complete && VILLAGE_BG_IMG.naturalWidth > 0) {
     const img = VILLAGE_BG_IMG;
@@ -250,11 +277,8 @@ function drawAnimatedEnvironment(frameCount) {
     }
   } else {
     bgDrawBounds = null;
-    for (let y = 0; y < GRID_SIZE; y++) {
-      for (let x = 0; x < GRID_SIZE; x++) {
-        drawIsoDiamond(x, y, (x + y) % 2 === 0 ? "#68b03e" : "#5ea336", "rgba(255,255,255,0.08)");
-      }
-    }
+    ctx.fillStyle = "#2b4d24";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
   const showGrid = Boolean(game.selectedBuildingType && !game.raidMode);
@@ -371,7 +395,10 @@ function drawTownHall3D(b, frameCount, shakeX, flash) {
 
   drawBuildingFootprint(b.gx, b.gy, 1.05);
   drawIsoPrism(b.gx, b.gy, 0.92, th * 0.28, "#b0bec5", "#78909c", "#546e7a", shakeX, "#263238");
-  drawIsoPrism(b.gx, b.gy, 0.80, th * 1.15, flash ? "#fff" : "#ffe0b2", "#e6b88a", "#c4905e", shakeX, "#4e342e");
+  const body = drawIsoPrism(b.gx, b.gy, 0.80, th * 1.15, flash ? "#fff" : "#ffe0b2", "#e6b88a", "#c4905e", shakeX, "#4e342e");
+  const apex = { x: body.center.x, y: body.tTop.y - th * 0.8 };
+  drawQuad(body.tLeft, body.tBot, apex, apex, flash ? "#ff8a80" : "#c62828", "#4a0000");
+  drawQuad(body.tBot, body.tRight, apex, apex, flash ? "#ff5252" : "#8e0000", "#3a0000");
 }
 
 // ==========================================
@@ -381,15 +408,9 @@ function drawBarracks3D(b, frameCount, shakeX, flash) {
   const thIdx = getTownHallLevel() - 1;
   const sprite = BUILDING_LEVEL_SPRITES.barracks[thIdx];
   if (sprite) {
-    // Skala menyesuaikan ukuran bangunan dari tenda kecil (Lv.1) sampai benteng kristal (Lv.8)
     const scales = [1.22, 1.26, 1.38, 1.36, 1.42, 1.44, 1.48, 1.54];
     drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.35, 0.44, shakeX, flash);
-    return;
   }
-
-  const { th } = isoMetrics;
-  drawBuildingFootprint(b.gx, b.gy, 1.0);
-  drawIsoPrism(b.gx, b.gy, 0.80, th * 0.92, flash ? "#fff" : "#bcaaa4", "#8d6e63", "#5d4037", shakeX, "#3e2723");
 }
 
 function drawStorage3D(b, kind, frameCount, shakeX, flash) {
@@ -397,9 +418,8 @@ function drawStorage3D(b, kind, frameCount, shakeX, flash) {
   const sprite = BUILDING_LEVEL_SPRITES[kind] && BUILDING_LEVEL_SPRITES[kind][thIdx];
   if (sprite) {
     const scales = [0.95, 1.02, 1.06, 1.14, 1.22, 1.28, 1.34, 1.40];
-    const info = drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.15, 0.40, shakeX, flash);
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.15, 0.40, shakeX, flash);
 
-    // Kilau partikel halus sesuai jenis penyimpanan
     if (frameCount % 26 === 0) {
       const col = kind === "gold_storage" ? "#ffd700" : (kind === "elixir_storage" ? "#f48fb1" : "#ce93d8");
       game.particles.push({
@@ -408,15 +428,7 @@ function drawStorage3D(b, kind, frameCount, shakeX, flash) {
         vx: 0, vy: -0.015, color: col, life: 16
       });
     }
-    return info;
   }
-
-  const { th } = isoMetrics;
-  drawBuildingFootprint(b.gx, b.gy, 0.92);
-  const colors = kind === "gold_storage"
-    ? ["#ffd54f", "#ffb300", "#ff8f00"]
-    : (kind === "elixir_storage" ? ["#f48fb1", "#ec407a", "#ad1457"] : ["#9575cd", "#5e35b1", "#311b92"]);
-  drawIsoPrism(b.gx, b.gy, 0.72, th * 0.65, flash ? "#fff" : colors[0], colors[1], colors[2], shakeX, "#263238");
 }
 
 function drawArcherTower3D(b, frameCount, shakeX, flash) {
@@ -425,12 +437,7 @@ function drawArcherTower3D(b, frameCount, shakeX, flash) {
   if (sprite) {
     const scales = [0.92, 0.96, 1.04, 1.08, 1.14, 1.18, 1.26, 1.34];
     drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.40, shakeX, flash);
-    return;
   }
-
-  const { th } = isoMetrics;
-  drawBuildingFootprint(b.gx, b.gy, 0.9);
-  drawIsoPrism(b.gx, b.gy, 0.68, th * 1.25, flash ? "#fff" : "#d7ccc8", "#8d6e63", "#5d4037", shakeX, "#3e2723");
 }
 
 function drawDragonTower3D(b, frameCount, shakeX, flash) {
@@ -438,9 +445,8 @@ function drawDragonTower3D(b, frameCount, shakeX, flash) {
   const sprite = BUILDING_LEVEL_SPRITES.dragon_tower[thIdx];
   if (sprite) {
     const scales = [0.98, 1.04, 1.14, 1.18, 1.22, 1.28, 1.44, 1.54];
-    const info = drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.20, 0.42, shakeX, flash);
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.20, 0.42, shakeX, flash);
 
-    // Bara api naga melayang mulai TH 6 ke atas
     if (thIdx >= 5 && frameCount % 16 === 0) {
       const emberCol = thIdx === 7 ? "#80d8ff" : "#ff9100";
       game.particles.push({
@@ -448,12 +454,7 @@ function drawDragonTower3D(b, frameCount, shakeX, flash) {
         vx: 0.012, vy: -0.018, color: emberCol, life: 18
       });
     }
-    return info;
   }
-
-  const { th } = isoMetrics;
-  drawBuildingFootprint(b.gx, b.gy, 0.95);
-  drawIsoPrism(b.gx, b.gy, 0.72, th * 1.35, flash ? "#fff" : "#ff8a65", "#d84315", "#bf360c", shakeX, "#3e2723");
 }
 
 function drawCannon3D(b, center, shakeX, flash) {
@@ -463,18 +464,7 @@ function drawCannon3D(b, center, shakeX, flash) {
     const scales = [1.02, 1.05, 1.08, 1.10, 1.12, 1.16, 1.24, 1.28];
     const recX = -(b.recoil || 0) * 0.45;
     drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.40, shakeX + recX, flash);
-    return;
   }
-
-  const { tw, th } = isoMetrics;
-  drawBuildingFootprint(b.gx, b.gy, 0.94);
-  drawIsoPrism(b.gx, b.gy, 0.72, th * 0.36, flash ? "#fff" : "#8d6e63", "#5d4037", "#3e2723", shakeX, "#261815");
-  ctx.save();
-  ctx.translate(center.x, center.y - th * 0.44);
-  ctx.rotate(b.angle || 0);
-  ctx.fillStyle = "#37474f";
-  ctx.fillRect(-tw * 0.12, -th * 0.22, tw * 0.46, th * 0.44);
-  ctx.restore();
 }
 
 function drawArmyCamp3D(b, frameCount, center, flash) {
@@ -711,30 +701,6 @@ function drawBuilding3D(b, frameCount, isTargeted) {
     ctx.fillStyle = "#2ecc71";
     ctx.fillRect(center.x - bw / 2, center.y - th * 1.95, bw * (b.hp / b.maxHp), 4.5);
   }
-}
-
-function drawTree3D(t, frameCount) {
-  const { th } = isoMetrics;
-  const pos = gridToScreen(t.gx + 0.5, t.gy + 0.5);
-  const sway = Math.sin(frameCount * 0.035 + t.gx * 2 + t.gy) * 2.2;
-
-  ctx.fillStyle = "rgba(10, 26, 8, 0.36)";
-  ctx.beginPath();
-  ctx.ellipse(pos.x + 3, pos.y + 3, th * 0.68, th * 0.38, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#4e342e";
-  ctx.fillRect(pos.x - 2.6, pos.y - th * 0.68, 5.2, th * 0.68);
-
-  ctx.fillStyle = "#1b5e20";
-  ctx.beginPath();
-  ctx.arc(pos.x + sway * 0.5, pos.y - th * 0.88, th * 0.6, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#388e3c";
-  ctx.beginPath();
-  ctx.arc(pos.x - 2 + sway, pos.y - th * 1.12, th * 0.48, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 // ==========================================
@@ -1026,6 +992,18 @@ function drawProjectiles() {
 
 export function renderScene(frameCount) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Tampilkan layar pemuat halus hingga gambar latar & bangunan selesai dimuat (anti-tampilan lama)
+  if (!ASSETS_READY) {
+    ctx.fillStyle = "#233d1d";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🏰 Menyiapkan Desa...", canvas.width / 2, canvas.height / 2);
+    return;
+  }
+
   drawAnimatedEnvironment(frameCount);
 
   const targetedBuildings = new Set();
@@ -1033,10 +1011,6 @@ export function renderScene(frameCount) {
 
   const sortedBuildings = [...game.buildings].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
   sortedBuildings.forEach(b => drawBuilding3D(b, frameCount, targetedBuildings.has(b)));
-
-  if (!VILLAGE_BG_IMG) {
-    BORDER_TREES.forEach(t => drawTree3D(t, frameCount));
-  }
 
   game.deployRings = game.deployRings.filter(r => {
     r.radius += 0.04;
