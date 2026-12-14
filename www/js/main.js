@@ -1,11 +1,146 @@
-import { GRID_SIZE, BUILDING_INFO, TROOP_STATS, createInitialBuildings, game } from "./config.js";
+import { GRID_SIZE, TOWNHALL_LEVELS, BUILDING_INFO, TROOP_STATS, createInitialBuildings, game } from "./config.js";
 import { SoundFX } from "./audio.js";
-import { getIsoDirection4 } from "./sprites.js";
+import { TOWNHALL_SPRITES, getIsoDirection4 } from "./sprites.js";
 import { getMaxCampCapacity, getCurrentArmyCount, updateHUD, saveGame, initFirebase } from "./firebase.js";
 import { canvas, updateIsoMetrics, gridToScreen, screenToGrid, spawnParticles, spawnFloatingText, renderScene } from "./renderer.js";
 
 let troopIdCounter = 1;
 let pointerState = { down: false, startX: 0, startY: 0, lastX: 0, lastY: 0, dragged: false };
+
+// ==========================================
+// PANEL POPUP UPGRADE TOWN HALL OTOMATIS
+// ==========================================
+(function injectTownHallModal() {
+  if (document.getElementById("townhall-modal")) return;
+  const modal = document.createElement("div");
+  modal.id = "townhall-modal";
+  modal.className = "hidden";
+  modal.style.cssText = `
+    position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+    display: flex; align-items: center; justify-content: center; z-index: 9999;
+  `;
+  modal.innerHTML = `
+    <div style="
+      background: linear-gradient(180deg, #4e342e, #3e2723);
+      border: 3px solid #ffd700; border-radius: 16px;
+      padding: 16px; width: 290px; color: #fff; text-align: center;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.75); font-family: sans-serif;
+    ">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span id="th-modal-title" style="font-weight:bold; font-size:15px; color:#ffd700;">🏛️ Town Hall Lv. 1</span>
+        <button onclick="closeTownHall()" style="background:#c62828; color:#fff; border:none; border-radius:8px; width:28px; height:28px; font-weight:bold; cursor:pointer;">✕</button>
+      </div>
+      <div style="background:rgba(0,0,0,0.35); border-radius:12px; padding:10px; margin-bottom:10px;">
+        <canvas id="th-preview-canvas" width="110" height="110" style="display:block; margin:0 auto;"></canvas>
+        <div id="th-next-name" style="font-size:13px; font-weight:bold; color:#ffe082; margin-top:4px;"></div>
+        <div id="th-hp-info" style="font-size:12px; color:#90ee90; margin-top:3px;"></div>
+      </div>
+      <div id="th-modal-msg" style="font-size:12px; min-height:18px; margin-bottom:10px; color:#ffd54f;"></div>
+      <button id="btn-upgrade-th" onclick="upgradeTownHall()" style="
+        width:100%; padding:10px; border:none; border-radius:10px;
+        background: linear-gradient(180deg, #ffca28, #f57f17);
+        color:#211400; font-weight:bold; font-size:14px; cursor:pointer;
+      ">⬆️ UPGRADE</button>
+    </div>
+  `;
+  document.body.appendChild(modal);
+})();
+
+window.openTownHall = function () {
+  SoundFX.init();
+  const th = game.buildings.find(b => b.type === "town_hall");
+  if (!th) return;
+
+  const curLvl = Math.max(1, Math.min(8, th.level || 1));
+  const curInfo = TOWNHALL_LEVELS[curLvl - 1];
+  const nextInfo = TOWNHALL_LEVELS[curLvl] || null;
+
+  document.getElementById("th-modal-title").textContent = `🏛️ Town Hall Lv. ${curLvl}`;
+  const msgEl = document.getElementById("th-modal-msg");
+  const btn = document.getElementById("btn-upgrade-th");
+  const prevCanvas = document.getElementById("th-preview-canvas");
+  const pctx = prevCanvas.getContext("2d");
+  pctx.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
+
+  const previewIdx = nextInfo ? curLvl : curLvl - 1;
+  const sprite = TOWNHALL_SPRITES[previewIdx];
+  if (sprite) {
+    const ratio = Math.min(96 / sprite.width, 96 / sprite.height);
+    const dw = sprite.width * ratio;
+    const dh = sprite.height * ratio;
+    pctx.drawImage(sprite, (110 - dw) / 2, (110 - dh) / 2, dw, dh);
+  }
+
+  if (!nextInfo) {
+    document.getElementById("th-next-name").textContent = curInfo.name;
+    document.getElementById("th-hp-info").textContent = `❤️ HP Maksimal: ${curInfo.maxHp}`;
+    msgEl.textContent = "👑 Town Hall sudah mencapai Level Maksimal!";
+    btn.disabled = true;
+    btn.style.opacity = "0.55";
+    btn.textContent = "LEVEL MAKSIMAL";
+  } else {
+    document.getElementById("th-next-name").textContent = `Berikutnya: ${nextInfo.name}`;
+    document.getElementById("th-hp-info").textContent = `❤️ HP: ${curInfo.maxHp} ➔ ${nextInfo.maxHp}`;
+    btn.disabled = false;
+    btn.style.opacity = "1";
+    btn.textContent = `⬆️ UPGRADE (${curInfo.upgradeCost} 🪙 Gold)`;
+
+    if (th.buildProgress !== undefined && th.buildProgress < 1) {
+      msgEl.textContent = "🔨 Builder sedang menyelesaikan upgrade...";
+      btn.disabled = true;
+      btn.style.opacity = "0.6";
+    } else if (game.gold < curInfo.upgradeCost) {
+      msgEl.textContent = "⚠️ Gold belum cukup! Panen Tambang Emas dulu.";
+      msgEl.style.color = "#ff8a80";
+    } else {
+      msgEl.textContent = "Siap di-upgrade ke tampilan baru!";
+      msgEl.style.color = "#90ee90";
+    }
+  }
+
+  document.getElementById("townhall-modal").classList.remove("hidden");
+};
+
+window.closeTownHall = function () {
+  const modal = document.getElementById("townhall-modal");
+  if (modal) modal.classList.add("hidden");
+};
+
+window.upgradeTownHall = function () {
+  const th = game.buildings.find(b => b.type === "town_hall");
+  if (!th) return;
+
+  const curLvl = Math.max(1, Math.min(8, th.level || 1));
+  if (curLvl >= 8) return;
+  if (th.buildProgress !== undefined && th.buildProgress < 1) return;
+
+  const curInfo = TOWNHALL_LEVELS[curLvl - 1];
+  const nextInfo = TOWNHALL_LEVELS[curLvl];
+  const msgEl = document.getElementById("th-modal-msg");
+
+  if (game.gold < curInfo.upgradeCost) {
+    msgEl.textContent = "⚠️ Gold tidak cukup untuk upgrade Town Hall!";
+    msgEl.style.color = "#ff8a80";
+    return;
+  }
+
+  game.gold -= curInfo.upgradeCost;
+  th.level = curLvl + 1;
+  th.maxHp = nextInfo.maxHp;
+  th.hp = nextInfo.maxHp;
+  th.buildProgress = 0.08; // Gambar langsung berubah + Builder memalu dengan perancah
+
+  game.builder.tx = th.gx + 0.95;
+  game.builder.ty = th.gy + 0.95;
+
+  SoundFX.play("build");
+  game.deployRings.push({ x: th.gx + 0.5, y: th.gy + 0.5, radius: 0.15, life: 26 });
+  spawnParticles(th.gx + 0.5, th.gy + 0.5, "#ffd700", 16);
+  spawnFloatingText(th.gx + 0.5, th.gy + 0.5, `⬆️ TH Lv.${th.level}!`, "#ffd700");
+
+  saveGame();
+  window.closeTownHall();
+};
 
 // ==========================================
 // TOMBOL & MENU ANTARMUKA (UI)
@@ -131,14 +266,10 @@ window.collectResources = function () {
     }
   });
   if (g > 0 || e > 0) SoundFX.play("collect");
-  stateAddResources(g, e);
-  saveGame();
-};
-
-function stateAddResources(g, e) {
   game.gold += g;
   game.elixir += e;
-}
+  saveGame();
+};
 
 window.toggleRaidMode = function () {
   SoundFX.init();
@@ -229,7 +360,6 @@ function applyDamageToBuilding(b, dmg, hitColor) {
 }
 
 function updateSimulation(frameCount) {
-  // Cannon bertahan saat mode serang
   game.buildings.forEach(b => {
     if (b.hp > 0 && b.type === "cannon" && game.raidMode && game.troops.length > 0) {
       let nearest = null;
@@ -259,7 +389,6 @@ function updateSimulation(frameCount) {
     }
   });
 
-  // Pergerakan & aksi memalu Builder saat membangun bangunan baru
   if (!game.raidMode) {
     const bld = game.builder;
     const underConstruction = game.buildings.find(
@@ -282,8 +411,8 @@ function updateSimulation(frameCount) {
         bld.facing = (p2.x - p1.x) >= 0 ? 1 : -1;
       } else {
         bld.isWorking = true;
-        bld.facing = -1; // Menghadap ke bangunan
-        underConstruction.buildProgress = Math.min(1, underConstruction.buildProgress + 0.005);
+        bld.facing = -1;
+        underConstruction.buildProgress = Math.min(1, underConstruction.buildProgress + 0.006);
 
         if (frameCount % 16 === 0) {
           spawnParticles(underConstruction.gx + 0.5, underConstruction.gy + 0.5, "#ffd54f", 4);
@@ -317,7 +446,6 @@ function updateSimulation(frameCount) {
     }
   }
 
-  // Pasukan gugur
   game.troops.forEach(t => {
     if (t.hp <= 0) {
       SoundFX.play("troop_die");
@@ -330,7 +458,6 @@ function updateSimulation(frameCount) {
   game.troops = game.troops.filter(t => t.hp > 0);
   game.troops.sort((a, b) => (a.x + a.y) - (b.x + b.y));
 
-  // AI gerak & serang tiap pasukan
   game.troops.forEach(t => {
     if (t.cooldown > 0) t.cooldown--;
     if (t.attackAnim > 0) {
@@ -393,7 +520,6 @@ function updateSimulation(frameCount) {
     }
   });
 
-  // Pergerakan proyektil panah & meriam
   game.projectiles = game.projectiles.filter(p => {
     const dx = p.tx - p.x;
     const dy = p.ty - p.y;
@@ -473,7 +599,9 @@ canvas.addEventListener("pointerup", (e) => {
     if (tapped) {
       game.builder.tx = tapped.gx + 0.85;
       game.builder.ty = tapped.gy + 0.85;
-      if (tapped.type === "barracks" || tapped.type === "army_camp") {
+      if (tapped.type === "town_hall") {
+        window.openTownHall();
+      } else if (tapped.type === "barracks" || tapped.type === "army_camp") {
         window.openBarracks();
       }
     }
@@ -486,11 +614,12 @@ canvas.addEventListener("pointerup", (e) => {
     game.gold -= info.cost;
     game.buildings.push({
       type: game.selectedBuildingType,
+      level: 1,
       gx, gy,
       hp: info.maxHp,
       maxHp: info.maxHp,
       angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false,
-      buildProgress: 0.05 // Mulai konstruksi dengan perancah kayu
+      buildProgress: 0.05
     });
     game.builder.tx = gx + 0.95;
     game.builder.ty = gy + 0.95;

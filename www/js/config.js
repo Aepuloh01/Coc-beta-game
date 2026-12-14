@@ -9,6 +9,17 @@ export const firebaseConfig = {
   appId: "1:602225555960:web:2790f02130bdf798f7be0d"
 };
 
+export const TOWNHALL_LEVELS = [
+  { level: 1, name: "Pondok Kayu (Lv. 1)",     maxHp: 700,  upgradeCost: 250,  scale: 1.48 },
+  { level: 2, name: "Balai Kayu (Lv. 2)",      maxHp: 1000, upgradeCost: 450,  scale: 1.54 },
+  { level: 3, name: "Balai Menara (Lv. 3)",    maxHp: 1350, upgradeCost: 700,  scale: 1.62 },
+  { level: 4, name: "Kastil Merah (Lv. 4)",    maxHp: 1750, upgradeCost: 1000, scale: 1.70 },
+  { level: 5, name: "Kastil Agung (Lv. 5)",    maxHp: 2200, upgradeCost: 1400, scale: 1.76 },
+  { level: 6, name: "Menara Kerajaan (Lv. 6)", maxHp: 2700, upgradeCost: 1900, scale: 1.84 },
+  { level: 7, name: "Benteng Emas (Lv. 7)",    maxHp: 3300, upgradeCost: 2500, scale: 1.82 },
+  { level: 8, name: "Istana Utama (Lv. 8)",    maxHp: 4000, upgradeCost: 0,    scale: 1.88 }
+];
+
 export const BUILDING_INFO = {
   town_hall:        { name: "Town Hall", cost: 0,   maxHp: 700 },
   army_camp:        { name: "Army Camp", cost: 150, maxHp: 250 },
@@ -24,7 +35,6 @@ export const TROOP_STATS = {
   archer:    { hp: 75,  speed: 0.042, range: 3.50, damage: 15, cost: 25 }
 };
 
-// Hutan pinus & ek di sekeliling desa
 export const BORDER_TREES = [
   { gx: -1.4, gy: 0.5, kind: "pine" }, { gx: -1.6, gy: 3.5, kind: "oak" },
   { gx: -1.3, gy: 6.8, kind: "pine" }, { gx: -1.7, gy: 10.2, kind: "oak" },
@@ -41,9 +51,9 @@ export const BORDER_TREES = [
 
 export function createInitialBuildings() {
   return [
-    { type: "town_hall", gx: 7, gy: 7, hp: 700, maxHp: 700, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
-    { type: "army_camp", gx: 5, gy: 9, hp: 250, maxHp: 250, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
-    { type: "barracks",  gx: 9, gy: 5, hp: 280, maxHp: 280, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 }
+    { type: "town_hall", level: 1, gx: 7, gy: 7, hp: 700, maxHp: 700, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
+    { type: "army_camp", level: 1, gx: 5, gy: 9, hp: 250, maxHp: 250, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 },
+    { type: "barracks",  level: 1, gx: 9, gy: 5, hp: 280, maxHp: 280, angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false, buildProgress: 1 }
   ];
 }
 
@@ -56,7 +66,7 @@ export const game = {
   selectedDeployType: "barbarian",
   raidMode: false,
   hoverTile: null,
-  camera: { zoom: 1.45, offsetX: 0, offsetY: 0 },
+  camera: { zoom: 1.18, offsetX: 0, offsetY: -25 },
   troops: [],
   projectiles: [],
   particles: [],

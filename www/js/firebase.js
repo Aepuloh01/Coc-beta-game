@@ -26,8 +26,14 @@ export async function saveGame() {
   updateHUD();
   if (!firestoreSetDoc || !userId) return;
   try {
-    const cleanBuildings = game.buildings.map(({ type, gx, gy, hp, maxHp, angle }) => ({
-      type, gx, gy, hp, maxHp, angle: angle || 0
+    const cleanBuildings = game.buildings.map(({ type, level, gx, gy, hp, maxHp, angle }) => ({
+      type,
+      level: level || 1,
+      gx,
+      gy,
+      hp,
+      maxHp,
+      angle: angle || 0
     }));
     await firestoreSetDoc(userId, {
       gold: game.gold,
@@ -64,10 +70,12 @@ export async function initFirebase() {
       if (loaded && Array.isArray(loaded.buildings)) {
         loaded.buildings.forEach(b => {
           if (typeof b.angle !== "number") b.angle = 0;
+          if (typeof b.level !== "number") b.level = 1;
           b.hitFlash = 0;
           b.shake = 0;
           b.recoil = 0;
           b.destroyed = false;
+          b.buildProgress = 1;
         });
         game.gold = loaded.gold ?? 800;
         game.elixir = loaded.elixir ?? 600;
