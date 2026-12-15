@@ -5,8 +5,10 @@ import { getMaxCampCapacity, getCurrentArmyCount, updateHUD, saveGame, initFireb
 import { canvas, updateIsoMetrics, gridToScreen, screenToGrid, spawnParticles, spawnFloatingText, renderScene } from "./renderer.js";
 
 let troopIdCounter = 1;
+game.selectedVillageBuilding = null;
+game.movingBuilding = null;
+game.villageName = localStorage.getItem("coc_village_name") || "DESA SAYA";
 
-// Pelacak sentuhan multi-jari (1 jari geser, 2 jari pinch-zoom)
 const activePointers = new Map();
 let gestureState = {
   mode: "none",
@@ -16,19 +18,13 @@ let gestureState = {
   lastY: 0,
   dragged: false,
   initialPinchDist: 0,
-  initialZoom: 1.18
+  initialZoom: 1.0
 };
 
 // ==========================================
-// 1. BANGUN ULANG HUD GAYA CLASH OF CLANS
+// 1. TATA LETAK HUD GAYA CLASH OF CLANS (GAMBAR 1, 2, 3)
 // ==========================================
 (function setupClashOfClansUI() {
-  // Sembunyikan bilah tombol lama agar bersih
-  ["top-bar", "build-panel", "village-actions"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.style.display = "none";
-  });
-
   if (document.getElementById("coc-hud-root")) return;
 
   const style = document.createElement("style");
@@ -40,90 +36,187 @@ let gestureState = {
     }
     .coc-interactive { pointer-events: auto; }
 
-    /* Kiri Atas: Kapasitas Kamp & Status */
+    /* KIRI ATAS: Lencana Level XP + Nama Desa + Piala + Klan */
     #coc-top-left {
       position: absolute; top: 10px; left: 10px;
-      display: flex; flex-direction: column; gap: 6px;
+      display: flex; flex-direction: column; gap: 7px;
     }
-    .coc-pill-dark {
-      background: rgba(24, 18, 12, 0.85);
+    .coc-profile-box {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(20, 16, 12, 0.78);
       border: 2px solid #8d6e63; border-radius: 10px;
-      padding: 5px 10px; color: #fff; font-size: 12px; font-weight: bold;
-      display: flex; align-items: center; gap: 6px;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+      padding: 4px 10px 4px 6px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+      cursor: pointer;
+    }
+    .coc-xp-shield {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(180deg, #4fc3f7, #0277bd);
+      border: 2px solid #e1f5fe;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 13px; color: #fff;
+      text-shadow: 1px 1px 2px #000;
+    }
+    .coc-side-icon-btn {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(180deg, #f5f5f5, #cfd8dc);
+      border: 2.5px solid #5d4037;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; cursor: pointer;
+      box-shadow: 0 3px 7px rgba(0,0,0,0.45);
     }
 
-    /* Kanan Atas: Gold, Elixir, Dark Elixir gaya CoC */
+    /* KANAN ATAS: 4 Bar Sumber Daya Gaya CoC + Tukang */
     #coc-top-right {
       position: absolute; top: 10px; right: 10px;
-      display: flex; flex-direction: column; gap: 6px; width: 156px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+    }
+    .coc-res-row {
+      display: flex; align-items: center; gap: 4px;
+    }
+    .coc-plus-btn {
+      width: 20px; height: 20px; border-radius: 5px;
+      background: linear-gradient(180deg, #8bc34a, #558b2f);
+      border: 1.5px solid #fff; color: #fff;
+      font-weight: 900; font-size: 13px; line-height: 16px;
+      text-align: center; cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
     }
     .coc-res-bar {
-      position: relative; height: 22px;
-      background: rgba(20, 16, 12, 0.88);
-      border: 2px solid #5d4037; border-radius: 8px;
-      overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      position: relative; width: 136px; height: 21px;
+      background: rgba(18, 14, 10, 0.88);
+      border: 2px solid #4e342e; border-radius: 7px;
+      overflow: visible; box-shadow: 0 2px 5px rgba(0,0,0,0.5);
     }
     .coc-res-fill {
-      position: absolute; top: 0; right: 0; bottom: 0; width: 60%;
-      transition: width 0.25s ease;
+      position: absolute; top: 0; right: 0; bottom: 0; width: 65%;
+      border-radius: 5px; transition: width 0.25s ease;
     }
     .coc-res-text {
       position: relative; z-index: 2;
-      display: flex; align-items: center; justify-content: space-between;
-      height: 100%; padding: 0 7px;
-      color: #fff; font-size: 11px; font-weight: 800;
-      text-shadow: 1px 1px 2px #000;
+      display: flex; align-items: center; justify-content: flex-end;
+      height: 100%; padding-right: 24px;
+      color: #fff; font-size: 11px; font-weight: 900;
+      text-shadow: 1px 1px 2px #000, -1px -1px 1px #000;
+    }
+    .coc-res-orb {
+      position: absolute; right: -4px; top: -3px; z-index: 3;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: #2b1b17; border: 1.5px solid #ffd54f;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    }
+    .coc-builder-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(24, 18, 12, 0.88);
+      border: 2px solid #ffd54f; border-radius: 10px;
+      padding: 4px 10px; color: #fff; font-size: 11px; font-weight: 900;
+      cursor: pointer; box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+      margin-top: 2px;
     }
 
-    /* Kiri Bawah: Tombol Serang & Tombol Bangun */
+    /* KIRI BAWAH: Tombol Besar TEMPUR + PASUKAN */
     #coc-bottom-left {
-      position: absolute; bottom: 14px; left: 14px;
-      display: flex; align-items: flex-end; gap: 10px;
+      position: absolute; bottom: 12px; left: 12px;
+      display: flex; align-items: flex-end; gap: 8px;
     }
-    .coc-sq-btn {
-      width: 64px; height: 64px; border-radius: 14px;
-      border: 3px solid #fff; color: #fff;
+    .coc-big-gold-btn {
+      width: 72px; height: 74px; border-radius: 14px;
+      background: linear-gradient(180deg, #ffca28, #f57f17);
+      border: 3px solid #fff8e1; color: #fff;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       font-weight: 900; font-size: 11px; cursor: pointer;
-      box-shadow: 0 5px 12px rgba(0,0,0,0.55);
-      text-shadow: 1px 1px 2px rgba(0,0,0,0.85);
-      transition: transform 0.1s;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.65);
+      text-shadow: 1px 1px 2px #000, -1px -1px 1px #000;
+      position: relative;
     }
-    .coc-sq-btn:active { transform: scale(0.93); }
-    #coc-btn-raid { background: linear-gradient(180deg, #ff7043, #c62828); border-color: #ffcc80; }
-    #coc-btn-raid.on { background: linear-gradient(180deg, #66bb6a, #2e7d32); }
-    #coc-btn-shop { background: linear-gradient(180deg, #42a5f5, #1565c0); border-color: #bbdefb; position: relative; }
-    #coc-shop-badge {
-      position: absolute; top: -7px; right: -7px;
-      background: #ff3d00; color: #fff; border: 2px solid #fff;
-      border-radius: 99px; padding: 1px 6px; font-size: 10px; font-weight: 900;
+    .coc-big-gold-btn:active { transform: scale(0.94); }
+    .coc-big-gold-btn.on {
+      background: linear-gradient(180deg, #66bb6a, #2e7d32);
+    }
+    .coc-sub-sq-btn {
+      width: 48px; height: 48px; border-radius: 11px;
+      background: linear-gradient(180deg, #f5f5f5, #cfd8dc);
+      border: 2.5px solid #4e342e; color: #2b1b17;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 10px; cursor: pointer;
+      box-shadow: 0 4px 9px rgba(0,0,0,0.5);
     }
 
-    /* Kanan Bawah: Panen & Reset */
+    /* KANAN BAWAH: Panen, Saran Peningkatan, & Tombol Besar BANGUN */
     #coc-bottom-right {
-      position: absolute; bottom: 14px; right: 14px;
-      display: flex; gap: 8px; align-items: flex-end;
+      position: absolute; bottom: 12px; right: 12px;
+      display: flex; align-items: flex-end; gap: 8px;
     }
-    .coc-mini-btn {
-      padding: 10px 12px; border-radius: 12px;
-      border: 2px solid #ffe082; color: #fff;
-      font-weight: 800; font-size: 12px; cursor: pointer;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
-      text-shadow: 1px 1px 2px #000;
+    #coc-shop-badge {
+      position: absolute; top: -8px; right: -6px;
+      background: #e53935; color: #fff; border: 2px solid #fff;
+      border-radius: 8px; padding: 1px 6px; font-size: 10px; font-weight: 900;
     }
-
-    /* Banner Penempatan Bangunan */
-    #coc-place-banner {
-      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-      background: rgba(24, 18, 12, 0.92); border: 2px solid #ffd700;
-      border-radius: 12px; padding: 8px 14px; color: #fff;
-      display: flex; align-items: center; gap: 10px;
-      font-size: 12px; font-weight: bold; z-index: 600;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+    .coc-builder-top-tag {
+      position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 14, 10, 0.88); border: 1.5px solid #ffd54f;
+      border-radius: 7px; padding: 1px 7px; font-size: 10px; color: #fff;
+      white-space: nowrap;
     }
 
-    /* Modal Toko Bangunan & Barak gaya CoC */
+    /* TOMBOL AKSI PINGGIR SAAT BANGUNAN DIKETUK (GAMBAR 2) */
+    #coc-building-actions {
+      position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; align-items: center;
+      background: rgba(24, 18, 12, 0.88);
+      border: 2px solid #ffd54f; border-radius: 14px;
+      padding: 6px 10px; z-index: 550;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.65);
+    }
+    .coc-act-pill {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 56px; padding: 5px 8px; border-radius: 10px;
+      background: linear-gradient(180deg, #6d4c41, #4e342e);
+      border: 1.5px solid #d7ccc8; color: #fff;
+      font-size: 10px; font-weight: 800; cursor: pointer;
+    }
+    .coc-act-pill.gold {
+      background: linear-gradient(180deg, #ffca28, #f57f17);
+      color: #211400; border-color: #fff;
+    }
+
+    /* PANEL SAMPING KANAN: BANGUNAN DAN PENINGKATAN (GAMBAR 2) */
+    #coc-right-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: 315px; max-width: 82vw;
+      background: linear-gradient(180deg, #5d4037, #3e2723);
+      border-left: 3px solid #ffd54f;
+      z-index: 9000; display: flex; flex-direction: column;
+      box-shadow: -8px 0 24px rgba(0,0,0,0.75); color: #fff;
+    }
+    .coc-drawer-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: linear-gradient(180deg, #795548, #5d4037);
+      border: 1.5px solid #a1887f; border-radius: 10px;
+      padding: 7px 10px; margin-bottom: 7px; cursor: pointer;
+    }
+    .coc-drawer-item:active { transform: scale(0.97); }
+
+    /* PANEL KIRI: HALAMAN PERTEMPURAN / CARI LAWAN (GAMBAR 3) */
+    #coc-battle-drawer {
+      position: fixed; top: 0; left: 0; bottom: 0;
+      width: 350px; max-width: 90vw;
+      background: linear-gradient(180deg, #5d4037, #3e2723);
+      border-right: 3px solid #ffd54f;
+      z-index: 9100; display: flex; flex-direction: column;
+      box-shadow: 8px 0 26px rgba(0,0,0,0.8); color: #fff;
+    }
+    .coc-battle-tab {
+      flex: 1; padding: 8px 4px; text-align: center;
+      font-size: 11px; font-weight: 900; cursor: pointer;
+      background: #3e2723; color: #bcaaa4; border-bottom: 2px solid #8d6e63;
+    }
+    .coc-battle-tab.active {
+      background: #6d4c41; color: #ffd54f; border-bottom: 2px solid #ffd54f;
+    }
+
+    /* OVERLAY & MODAL TOKO / BARAK */
     .coc-overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,0.72);
       display: flex; align-items: center; justify-content: center;
@@ -145,7 +238,7 @@ let gestureState = {
       padding: 12px; overflow-y: auto; flex: 1;
     }
     .coc-shop-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
       gap: 10px;
     }
     .coc-card {
@@ -153,13 +246,18 @@ let gestureState = {
       border: 2px solid #a1887f; border-radius: 12px;
       padding: 8px; text-align: center; cursor: pointer;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      transition: transform 0.1s;
     }
-    .coc-card:active { transform: scale(0.95); }
     .coc-card.locked { opacity: 0.52; cursor: not-allowed; filter: grayscale(0.6); }
     .coc-close-btn {
       background: #d32f2f; color: #fff; border: 2px solid #ffcdd2;
-      border-radius: 8px; width: 30px; height: 30px; font-weight: 900; cursor: pointer;
+      border-radius: 8px; width: 28px; height: 28px; font-weight: 900; cursor: pointer;
+    }
+    #coc-place-banner {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(24, 18, 12, 0.92); border: 2px solid #ffd700;
+      border-radius: 12px; padding: 8px 14px; color: #fff;
+      display: flex; align-items: center; gap: 10px;
+      font-size: 12px; font-weight: bold; z-index: 600;
     }
   `;
   document.head.appendChild(style);
@@ -167,71 +265,205 @@ let gestureState = {
   const root = document.createElement("div");
   root.id = "coc-hud-root";
   root.innerHTML = `
-    <!-- KIRI ATAS -->
+    <!-- KIRI ATAS: LEVEL, NAMA DESA, TROFI, KLAN -->
     <div id="coc-top-left" class="coc-interactive">
-      <div class="coc-pill-dark">
-        <span>⛺ Kamp:</span>
-        <span id="coc-camp-text" style="color:#ffd54f;">6 / 10</span>
+      <div class="coc-profile-box" onclick="renameVillage()">
+        <div class="coc-xp-shield" id="coc-th-badge">1</div>
+        <div>
+          <div id="coc-village-title" style="font-size:12px; font-weight:900; color:#fff; text-shadow:1px 1px 2px #000;">${game.villageName}</div>
+          <div style="font-size:10px; color:#90ee90; font-weight:bold;" id="coc-net-status">🟢 Online</div>
+        </div>
       </div>
-      <div class="coc-pill-dark" style="font-size:11px; padding:4px 9px;">
-        <span id="coc-net-status">🟢 Online</span>
-        <span style="color:#a1887f;">|</span>
-        <span id="coc-th-badge" style="color:#ffe082;">TH Lv.1</span>
+      <div style="display:flex; gap:6px;">
+        <button class="coc-side-icon-btn" onclick="openBattleMenu()" title="Peringkat & Liga">🏆</button>
+        <button class="coc-side-icon-btn" onclick="openBarracks()" title="Pasukan & Klan">🛡️</button>
       </div>
     </div>
 
-    <!-- KANAN ATAS: GOLD, ELIXIR, DARK ELIXIR -->
+    <!-- KANAN ATAS: 4 BAR SUMBER DAYA GAYA COC + TUKANG -->
     <div id="coc-top-right" class="coc-interactive">
-      <div class="coc-res-bar">
-        <div id="coc-gold-fill" class="coc-res-fill" style="background: linear-gradient(90deg, #f57f17, #ffca28);"></div>
-        <div class="coc-res-text">
-          <span>🪙</span>
-          <span id="coc-gold-val">900 / 2500</span>
+      <div class="coc-res-row">
+        <div class="coc-plus-btn" onclick="collectResources()">+</div>
+        <div class="coc-res-bar">
+          <div id="coc-gold-fill" class="coc-res-fill" style="background:linear-gradient(90deg,#f57f17,#ffca28);"></div>
+          <div class="coc-res-text"><span id="coc-gold-val">900 / 2500</span></div>
+          <div class="coc-res-orb">🪙</div>
         </div>
       </div>
-      <div class="coc-res-bar">
-        <div id="coc-elixir-fill" class="coc-res-fill" style="background: linear-gradient(90deg, #8e24aa, #e040fb);"></div>
-        <div class="coc-res-text">
-          <span>💧</span>
-          <span id="coc-elixir-val">700 / 2500</span>
+      <div class="coc-res-row">
+        <div class="coc-plus-btn" onclick="collectResources()">+</div>
+        <div class="coc-res-bar">
+          <div id="coc-elixir-fill" class="coc-res-fill" style="background:linear-gradient(90deg,#8e24aa,#e040fb);"></div>
+          <div class="coc-res-text"><span id="coc-elixir-val">700 / 2500</span></div>
+          <div class="coc-res-orb">💧</div>
         </div>
       </div>
-      <div class="coc-res-bar">
-        <div id="coc-dark-fill" class="coc-res-fill" style="background: linear-gradient(90deg, #212121, #6a1b9a);"></div>
-        <div class="coc-res-text">
-          <span>🌑</span>
-          <span id="coc-dark-val">150 / 750</span>
+      <div class="coc-res-row">
+        <div class="coc-plus-btn" onclick="collectResources()">+</div>
+        <div class="coc-res-bar">
+          <div id="coc-dark-fill" class="coc-res-fill" style="background:linear-gradient(90deg,#212121,#6a1b9a);"></div>
+          <div class="coc-res-text"><span id="coc-dark-val">150 / 750</span></div>
+          <div class="coc-res-orb">🌑</div>
         </div>
+      </div>
+      <div class="coc-res-row">
+        <div class="coc-plus-btn" onclick="openBarracks()">+</div>
+        <div class="coc-res-bar">
+          <div id="coc-camp-fill" class="coc-res-fill" style="background:linear-gradient(90deg,#2e7d32,#66bb6a); width:60%;"></div>
+          <div class="coc-res-text"><span id="coc-camp-text">6 / 10</span></div>
+          <div class="coc-res-orb">⛺</div>
+        </div>
+      </div>
+      <div class="coc-builder-pill" onclick="openUpgradeDrawer()">
+        <span>👷 <span id="coc-builder-status">1/1</span></span>
+        <span style="color:#ffd54f;">▼ Saran Peningkatan</span>
       </div>
     </div>
 
-    <!-- BANNER SAAT MEMILIH POSISI BANGUNAN -->
+    <!-- BANNER PENEMPATAN / PEMINDAHAN BANGUNAN -->
     <div id="coc-place-banner" class="coc-interactive hidden">
-      <span id="coc-place-label">Ketuk tanah hijau untuk membangun</span>
+      <span id="coc-place-label">Ketuk rumput hijau untuk meletakkan bangunan</span>
       <button onclick="cancelBuildPlacement()" style="background:#d32f2f; color:#fff; border:none; border-radius:7px; padding:4px 8px; font-weight:bold; cursor:pointer;">✕ Batal</button>
     </div>
 
-    <!-- KIRI BAWAH: SERANG & BANGUN -->
+    <!-- TOMBOL AKSI PINGGIR SAAT BANGUNAN DIKETUK (GAMBAR 2) -->
+    <div id="coc-building-actions" class="coc-interactive hidden"></div>
+
+    <!-- KIRI BAWAH: TEMPUR & PASUKAN -->
     <div id="coc-bottom-left" class="coc-interactive">
-      <button id="coc-btn-raid" class="coc-sq-btn" onclick="toggleRaidMode()">
-        <span style="font-size:22px;">⚔️</span>
-        <span id="coc-raid-label">SERANG</span>
+      <button id="coc-btn-raid" class="coc-big-gold-btn" onclick="handleTempurButton()">
+        <div style="font-size:9px; letter-spacing:1px; color:#fff59d; margin-bottom:1px;">⭐⭐⭐</div>
+        <span style="font-size:24px;">⚔️</span>
+        <span id="coc-raid-label">Tempur</span>
       </button>
-      <button id="coc-btn-shop" class="coc-sq-btn" onclick="openBuildShop()">
-        <span id="coc-shop-badge">0</span>
-        <span style="font-size:22px;">🔨</span>
-        <span>BANGUN</span>
+      <button id="coc-btn-army" class="coc-sub-sq-btn" onclick="openBarracks()" title="Edit Tentara">
+        <span style="font-size:20px;">🪖</span>
+        <span>Pasukan</span>
+      </button>
+      <button id="coc-btn-reset" class="coc-sub-sq-btn" onclick="resetVillage()" title="Reset Desa">
+        <span style="font-size:18px;">↻</span>
+        <span>Reset</span>
       </button>
     </div>
 
-    <!-- KANAN BAWAH: BARAK, PANEN, RESET -->
+    <!-- KANAN BAWAH: PANEN, PENINGKATAN, & BANGUN -->
     <div id="coc-bottom-right" class="coc-interactive">
-      <button class="coc-mini-btn" style="background:linear-gradient(180deg,#29b6f6,#0277bd);" onclick="openBarracks()">🏰 Barak</button>
-      <button class="coc-mini-btn" style="background:linear-gradient(180deg,#ffa726,#ef6c00);" onclick="collectResources()">💰 Panen</button>
-      <button class="coc-mini-btn" style="background:linear-gradient(180deg,#78909c,#455a64); padding:10px;" onclick="resetVillage()">↻</button>
+      <button class="coc-sub-sq-btn" onclick="collectResources()" title="Panen Sumber Daya">
+        <span style="font-size:20px;">💰</span>
+        <span>Panen</span>
+      </button>
+      <button class="coc-sub-sq-btn" onclick="openUpgradeDrawer()" title="Saran Peningkatan">
+        <span style="font-size:20px;">📋</span>
+        <span>Daftar</span>
+      </button>
+      <button id="coc-btn-shop" class="coc-big-gold-btn" onclick="openBuildShop()">
+        <div class="coc-builder-top-tag">👷 <span id="coc-builder-tag">1/1</span></div>
+        <span id="coc-shop-badge">0</span>
+        <span style="font-size:25px;">🔨</span>
+        <span>Bangun</span>
+      </button>
     </div>
   `;
   document.body.appendChild(root);
+
+  // ==========================================
+  // DRAWER KANAN: BANGUNAN DAN PENINGKATAN (GAMBAR 2)
+  // ==========================================
+  const rightDrawer = document.createElement("div");
+  rightDrawer.id = "coc-right-drawer";
+  rightDrawer.className = "coc-interactive hidden";
+  rightDrawer.innerHTML = `
+    <div class="coc-win-header">
+      <span style="font-weight:900; font-size:14px; color:#ffd54f;">👷 Bangunan dan Peningkatan</span>
+      <button class="coc-close-btn" onclick="closeUpgradeDrawer()">✕</button>
+    </div>
+    <div class="coc-win-body" id="coc-upgrade-drawer-body"></div>
+    <div style="background:#2b1b17; padding:8px 12px; border-top:2px solid #8d6e63; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px; font-weight:bold; color:#ffe082;">👷 Tukang Tersedia: <strong id="drawer-builder-count">1/1</strong></span>
+      <button onclick="openBuildShop(); closeUpgradeDrawer();" style="background:#f57f17; color:#fff; border:1.5px solid #ffd54f; border-radius:8px; padding:5px 10px; font-weight:bold; font-size:11px; cursor:pointer;">+ Toko</button>
+    </div>
+  `;
+  document.body.appendChild(rightDrawer);
+
+  // ==========================================
+  // DRAWER KIRI: HALAMAN PERTEMPURAN / CARI LAWAN (GAMBAR 3)
+  // ==========================================
+  const battleDrawer = document.createElement("div");
+  battleDrawer.id = "coc-battle-drawer";
+  battleDrawer.className = "coc-interactive hidden";
+  battleDrawer.innerHTML = `
+    <div style="display:flex; align-items:center; background:#2b1b17;">
+      <div class="coc-battle-tab active" onclick="switchBattleTab(this, 'multi')">⚔️ Multipemain</div>
+      <div class="coc-battle-tab" onclick="switchBattleTab(this, 'single')">👺 Pemain Tunggal</div>
+      <div class="coc-battle-tab" onclick="switchBattleTab(this, 'practice')">🎯 Latihan</div>
+      <button class="coc-close-btn" style="margin:4px 6px;" onclick="closeBattleMenu()">✕</button>
+    </div>
+
+    <div class="coc-win-body" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+      <div style="display:grid; grid-template-columns:1.35fr 0.85fr; gap:8px; flex:1;">
+        <!-- Kartu Pertempuran Utama -->
+        <div style="
+          background: linear-gradient(180deg, #1e88e5 0%, #2e7d32 68%, #1b5e20 100%);
+          border: 2.5px solid #ffd54f; border-radius: 14px;
+          padding: 12px; display: flex; flex-direction: column;
+          align-items: center; justify-content: space-between; text-align: center;
+          box-shadow: inset 0 0 24px rgba(0,0,0,0.45);
+        ">
+          <div style="align-self:flex-start; background:rgba(0,0,0,0.55); border:1px solid #ffd54f; border-radius:7px; padding:3px 7px; font-size:10px; font-weight:bold;">
+            📜 Liga Perunggu
+          </div>
+          <div style="font-size:46px; margin:8px 0; filter:drop-shadow(0 4px 6px rgba(0,0,0,0.6));">⚔️🏹</div>
+          <div>
+            <div style="font-size:17px; font-weight:900; color:#fff; text-shadow:1px 2px 3px #000; margin-bottom:8px;">
+              Pertempuran
+            </div>
+            <button onclick="startMatchmakingRaid()" style="
+              width:100%; padding:10px 8px; border-radius:10px;
+              background: linear-gradient(180deg, #ffca28, #f57f17);
+              border: 2px solid #fff8e1; color: #211400;
+              font-weight: 900; font-size: 12px; cursor: pointer;
+              box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            ">
+              Cari Lawan Tanding<br><span style="font-size:13px;">100 🪙</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Kartu Mode Peringkat -->
+        <div style="
+          background: linear-gradient(180deg, #455a64, #263238);
+          border: 2px solid #78909c; border-radius: 14px;
+          padding: 10px; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; text-align: center;
+        ">
+          <div style="font-size:32px; margin-bottom:8px;">🔒</div>
+          <div style="font-size:11px; font-weight:800; color:#cfd8dc; line-height:1.35;">
+            Pertempuran Mode Peringkat<br><br>
+            <span style="color:#ffd54f;">Terbuka di Balai Kota level 7</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bar Bawah Halaman Pertempuran: Edit Tentara & Bonus Bintang -->
+      <div style="
+        background:#2b1b17; border:2px solid #8d6e63; border-radius:12px;
+        padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+      ">
+        <button onclick="closeBattleMenu(); openBarracks();" style="
+          background: linear-gradient(180deg, #66bb6a, #2e7d32);
+          border: 2px solid #c8e6c9; border-radius: 9px;
+          padding: 6px 10px; color: #fff; font-weight: 900; font-size: 11px; cursor: pointer;
+        ">
+          🪖 Edit Tentara
+        </button>
+        <div style="text-align:right;">
+          <div style="font-size:10px; color:#4fc3f7; font-weight:bold;">4x Bonus Bintang!</div>
+          <div style="font-size:14px; letter-spacing:2px;">⭐⭐⭐⭐☆</div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(battleDrawer);
 
   // ==========================================
   // MODAL TOKO BANGUNAN OTOMATIS
@@ -248,11 +480,11 @@ let gestureState = {
         </div>
         <button class="coc-close-btn" onclick="closeBuildShop()">✕</button>
       </div>
-      <div style="display:flex; gap:6px; padding:8px 12px; background:#3e2723; border-bottom:1px solid #6d4c41;">
-        <button class="coc-mini-btn" style="padding:6px 10px; font-size:11px; background:#6d4c41;" onclick="setShopFilter('all')">Semua</button>
-        <button class="coc-mini-btn" style="padding:6px 10px; font-size:11px; background:#6d4c41;" onclick="setShopFilter('resource')">💰 Sumber Daya</button>
-        <button class="coc-mini-btn" style="padding:6px 10px; font-size:11px; background:#6d4c41;" onclick="setShopFilter('pasukan')">⚔️ Pasukan</button>
-        <button class="coc-mini-btn" style="padding:6px 10px; font-size:11px; background:#6d4c41;" onclick="setShopFilter('defense')">🛡️ Pertahanan</button>
+      <div style="display:flex; gap:6px; padding:8px 12px; background:#3e2723; border-bottom:1px solid #6d4c41; overflow-x:auto;">
+        <button class="coc-act-pill" onclick="setShopFilter('all')">Semua</button>
+        <button class="coc-act-pill" onclick="setShopFilter('resource')">💰 Sumber Daya</button>
+        <button class="coc-act-pill" onclick="setShopFilter('pasukan')">⚔️ Pasukan</button>
+        <button class="coc-act-pill" onclick="setShopFilter('defense')">🛡️ Pertahanan</button>
       </div>
       <div class="coc-win-body">
         <div id="coc-shop-grid" class="coc-shop-grid"></div>
@@ -262,7 +494,7 @@ let gestureState = {
   document.body.appendChild(shopModal);
 
   // ==========================================
-  // MODAL HALAMAN BARAK GAYA COC (KOMPOSISI PASUKAN)
+  // MODAL BARAK — KOMPOSISI PASUKAN GAYA COC
   // ==========================================
   const oldBarracks = document.getElementById("barracks-modal");
   if (oldBarracks) oldBarracks.remove();
@@ -273,24 +505,22 @@ let gestureState = {
   barrackModal.innerHTML = `
     <div class="coc-window">
       <div class="coc-win-header">
-        <span style="font-weight:900; font-size:15px; color:#ffd54f;">🏰 BARAK — KOMPOSISI PASUKAN</span>
+        <span style="font-weight:900; font-size:15px; color:#ffd54f;">🏰 BARAK — KOMPOSISI TENTARA</span>
         <button class="coc-close-btn" onclick="closeBarracks()">✕</button>
       </div>
       <div class="coc-win-body">
-        <!-- Bilah Komposisi Pasukan Saat Ini -->
         <div style="background:rgba(0,0,0,0.35); border:2px solid #8d6e63; border-radius:12px; padding:10px; margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; font-weight:bold; color:#ffe082;">Pasukan Siap Tempur di Kamp</span>
+            <span style="font-size:12px; font-weight:bold; color:#ffe082;">Komposisi Pasukan Siap Tempur</span>
             <span id="coc-barrack-cap" style="font-size:12px; font-weight:900; color:#90ee90;">6 / 10</span>
           </div>
-          <div id="coc-army-comp-row" style="display:flex; gap:10px; align-items:center; min-height:56px;"></div>
+          <div id="coc-army-comp-row" style="display:flex; gap:10px; align-items:center; min-height:54px;"></div>
         </div>
 
         <div id="barracks-msg" style="font-size:12px; font-weight:bold; margin-bottom:10px; text-align:center; color:#90ee90;">
           Ketuk kartu pasukan untuk melatih komposisi serangan
         </div>
 
-        <!-- Daftar Kartu Pelatihan Pasukan -->
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="coc-card" onclick="trainTroop('barbarian')">
             <div style="font-weight:900; font-size:13px; color:#ffd54f;">⚔️ BARBARIAN</div>
@@ -317,7 +547,239 @@ let gestureState = {
 })();
 
 // ==========================================
-// 2. LOGIKA TOKO BANGUNAN OTOMATIS (DETEKSI SUDAH / BELUM DIBANGUN)
+// 2. AKSI BANGUNAN SAAT DIKETUK DI PETA (GAMBAR 2)
+// ==========================================
+function selectBuildingOnMap(b) {
+  game.selectedVillageBuilding = b;
+  const bar = document.getElementById("coc-building-actions");
+  if (!bar) return;
+
+  if (!b || game.raidMode) {
+    bar.classList.add("hidden");
+    return;
+  }
+
+  const info = BUILDING_INFO[b.type] || { name: b.type };
+  let buttonsHtml = `
+    <button class="coc-act-pill" onclick="showSelectedBuildingInfo()">
+      <span style="font-size:16px;">ℹ️</span>
+      <span>Info</span>
+    </button>
+    <button class="coc-act-pill" onclick="startMoveSelectedBuilding()">
+      <span style="font-size:16px;">✥</span>
+      <span>Pindah</span>
+    </button>
+  `;
+
+  if (b.type === "town_hall") {
+    const thLvl = Math.max(1, Math.min(8, b.level || 1));
+    const cost = TOWNHALL_LEVELS[thLvl - 1]?.upgradeCost || 0;
+    buttonsHtml += `
+      <button class="coc-act-pill gold" onclick="openTownHall()">
+        <span style="font-size:16px;">⬆️</span>
+        <span>${thLvl < 8 ? `Tingkatkan (${cost}🪙)` : "Maksimal"}</span>
+      </button>
+    `;
+  } else if (b.type === "barracks" || b.type === "army_camp") {
+    buttonsHtml += `
+      <button class="coc-act-pill gold" onclick="openBarracks()">
+        <span style="font-size:16px;">⚔️</span>
+        <span>Latih Pasukan</span>
+      </button>
+    `;
+  } else if (b.type === "gold_mine" || b.type === "elixir_collector" || b.type === "dark_storage") {
+    buttonsHtml += `
+      <button class="coc-act-pill gold" onclick="collectResources()">
+        <span style="font-size:16px;">💰</span>
+        <span>Panen</span>
+      </button>
+    `;
+  } else {
+    buttonsHtml += `
+      <button class="coc-act-pill gold" onclick="openUpgradeDrawer()">
+        <span style="font-size:16px;">📋</span>
+        <span>Peningkatan</span>
+      </button>
+    `;
+  }
+
+  buttonsHtml += `
+    <button class="coc-act-pill" style="min-width:36px; background:#b71c1c;" onclick="deselectBuildingOnMap()">
+      <span style="font-size:14px;">✕</span>
+      <span>Tutup</span>
+    </button>
+  `;
+
+  bar.innerHTML = buttonsHtml;
+  bar.classList.remove("hidden");
+}
+
+window.deselectBuildingOnMap = function () {
+  selectBuildingOnMap(null);
+};
+
+window.showSelectedBuildingInfo = function () {
+  const b = game.selectedVillageBuilding;
+  if (!b) return;
+  const info = BUILDING_INFO[b.type] || { name: b.type };
+  spawnFloatingText(b.gx + 0.5, b.gy + 0.3, `❤️ HP ${b.hp}/${b.maxHp}`, "#90ee90");
+};
+
+window.startMoveSelectedBuilding = function () {
+  const b = game.selectedVillageBuilding;
+  if (!b) return;
+  game.movingBuilding = b;
+  const banner = document.getElementById("coc-place-banner");
+  const label = document.getElementById("coc-place-label");
+  const info = BUILDING_INFO[b.type] || { name: b.type };
+  if (label) label.textContent = `Ketuk petak tanah kosong untuk memindahkan ${info.name}`;
+  if (banner) banner.classList.remove("hidden");
+};
+
+window.renameVillage = function () {
+  const next = prompt("Masukkan nama desamu:", game.villageName);
+  if (next && next.trim()) {
+    game.villageName = next.trim().slice(0, 18).toUpperCase();
+    localStorage.setItem("coc_village_name", game.villageName);
+    const el = document.getElementById("coc-village-title");
+    if (el) el.textContent = game.villageName;
+  }
+};
+
+// ==========================================
+// 3. PANEL SAMPING KANAN: BANGUNAN DAN PENINGKATAN (GAMBAR 2)
+// ==========================================
+window.openUpgradeDrawer = function () {
+  SoundFX.init();
+  renderUpgradeDrawer();
+  document.getElementById("coc-right-drawer").classList.remove("hidden");
+};
+
+window.closeUpgradeDrawer = function () {
+  document.getElementById("coc-right-drawer").classList.add("hidden");
+};
+
+function renderUpgradeDrawer() {
+  const body = document.getElementById("coc-upgrade-drawer-body");
+  if (!body) return;
+
+  const th = game.buildings.find(b => b.type === "town_hall");
+  const thLvl = Math.max(1, Math.min(8, (th && th.level) || 1));
+  const thIdx = thLvl - 1;
+  const thInfo = TOWNHALL_LEVELS[thIdx];
+
+  let html = `<div style="font-size:11px; font-weight:900; color:#ffd54f; margin-bottom:6px; text-transform:uppercase;">Saran Peningkatan</div>`;
+
+  // Item 1: Town Hall Upgrade
+  if (thLvl < 8) {
+    html += `
+      <div class="coc-drawer-item" onclick="closeUpgradeDrawer(); openTownHall();">
+        <div>
+          <div style="font-weight:900; font-size:12px; color:#fff;">🏛️ Balai Kota ➔ Lv.${thLvl + 1}</div>
+          <div style="font-size:10px; color:#90ee90;">Buka evolusi & bangunan baru</div>
+        </div>
+        <div style="font-weight:900; font-size:12px; color:#ffd54f;">${thInfo.upgradeCost} 🪙</div>
+      </div>
+    `;
+  }
+
+  // Bangunan baru yang masih belum dibangun pada level TH saat ini
+  Object.keys(BUILDING_INFO).forEach(type => {
+    if (type === "town_hall" || type === "wall") return;
+    const info = BUILDING_INFO[type];
+    const maxA = info.maxPerTh ? info.maxPerTh[thIdx] : 1;
+    const built = game.buildings.filter(b => b.type === type).length;
+    const rem = maxA - built;
+    if (rem > 0) {
+      html += `
+        <div class="coc-drawer-item" onclick="closeUpgradeDrawer(); quickPickFromDrawer('${type}');">
+          <div>
+            <div style="font-weight:900; font-size:12px; color:#fff;">${info.name} x${rem}</div>
+            <div style="font-size:10px; color:#80cbc4;">Bangunan Baru Tersedia</div>
+          </div>
+          <div style="font-weight:900; font-size:12px; color:#ffd54f;">${info.cost} 🪙</div>
+        </div>
+      `;
+    }
+  });
+
+  html += `<div style="font-size:11px; font-weight:900; color:#ffe082; margin:10px 0 6px; text-transform:uppercase;">Bangunan Terpasang (${game.buildings.length})</div>`;
+
+  game.buildings.forEach((b, idx) => {
+    const info = BUILDING_INFO[b.type] || { name: b.type };
+    html += `
+      <div class="coc-drawer-item" onclick="focusBuildingOnMap(${idx})">
+        <div>
+          <div style="font-weight:800; font-size:12px;">${info.name}</div>
+          <div style="font-size:10px; color:#d7ccc8;">Level ${b.level || 1} • HP ${b.hp}</div>
+        </div>
+        <span style="font-size:11px; color:#90ee90; font-weight:bold;">Pilih ➔</span>
+      </div>
+    `;
+  });
+
+  body.innerHTML = html;
+}
+
+window.quickPickFromDrawer = function (type) {
+  const info = BUILDING_INFO[type];
+  if (!info || game.gold < info.cost) {
+    alert(`Gold belum cukup! Butuh ${info ? info.cost : 0} Gold.`);
+    return;
+  }
+  game.selectedBuildingType = type;
+  const banner = document.getElementById("coc-place-banner");
+  const label = document.getElementById("coc-place-label");
+  if (label) label.textContent = `Ketuk rumput hijau untuk pasang ${info.name} (${info.cost} 🪙)`;
+  if (banner) banner.classList.remove("hidden");
+};
+
+window.focusBuildingOnMap = function (idx) {
+  const b = game.buildings[idx];
+  if (!b) return;
+  closeUpgradeDrawer();
+  selectBuildingOnMap(b);
+};
+
+// ==========================================
+// 4. HALAMAN PERTEMPURAN / CARI LAWAN (GAMBAR 3)
+// ==========================================
+window.handleTempurButton = function () {
+  if (game.raidMode) {
+    window.toggleRaidMode();
+  } else {
+    window.openBattleMenu();
+  }
+};
+
+window.openBattleMenu = function () {
+  SoundFX.init();
+  selectBuildingOnMap(null);
+  document.getElementById("coc-battle-drawer").classList.remove("hidden");
+};
+
+window.closeBattleMenu = function () {
+  document.getElementById("coc-battle-drawer").classList.add("hidden");
+};
+
+window.switchBattleTab = function (el) {
+  document.querySelectorAll(".coc-battle-tab").forEach(t => t.classList.remove("active"));
+  if (el) el.classList.add("active");
+};
+
+window.startMatchmakingRaid = function () {
+  if (game.gold < 100) {
+    alert("Butuh 100 Gold untuk mencari lawan tanding!");
+    return;
+  }
+  game.gold -= 100;
+  closeBattleMenu();
+  window.toggleRaidMode();
+  saveGame();
+};
+
+// ==========================================
+// 5. TOKO BANGUNAN OTOMATIS & BARAK KOMPOSISI
 // ==========================================
 let currentShopFilter = "all";
 
@@ -336,6 +798,7 @@ window.setShopFilter = function (filter) {
 
 window.openBuildShop = function () {
   SoundFX.init();
+  selectBuildingOnMap(null);
   renderBuildShopItems();
   document.getElementById("coc-shop-modal").classList.remove("hidden");
 };
@@ -346,6 +809,7 @@ window.closeBuildShop = function () {
 
 window.cancelBuildPlacement = function () {
   game.selectedBuildingType = null;
+  game.movingBuilding = null;
   const banner = document.getElementById("coc-place-banner");
   if (banner) banner.classList.add("hidden");
 };
@@ -388,8 +852,8 @@ function renderBuildShopItems() {
     const statusBadge = notUnlocked
       ? `<span style="background:#424242; padding:2px 6px; border-radius:6px; font-size:10px;">Butuh TH Lv.2</span>`
       : (isFull
-        ? `<span style="background:#2e7d32; padding:2px 6px; border-radius:6px; font-size:10px;">✅ Sudah Dibangun (${builtCount}/${maxAllowed})</span>`
-        : `<span style="background:#ef6c00; padding:2px 6px; border-radius:6px; font-size:10px;">Tersisa ${remaining} (${builtCount}/${maxAllowed})</span>`);
+        ? `<span style="background:#2e7d32; padding:2px 6px; border-radius:6px; font-size:10px;">✅ Terpasang (${builtCount}/${maxAllowed})</span>`
+        : `<span style="background:#ef6c00; padding:2px 6px; border-radius:6px; font-size:10px;">Sisa ${remaining} (${builtCount}/${maxAllowed})</span>`);
 
     const iconFallback = {
       army_camp: "⛺", barracks: "🏰", gold_mine: "⛏️", elixir_collector: "🧪",
@@ -399,8 +863,8 @@ function renderBuildShopItems() {
 
     card.innerHTML = `
       <div style="font-weight:800; font-size:12px; color:#ffe082;">${info.name}</div>
-      <div class="coc-card-preview" style="height:56px; display:flex; align-items:center; justify-content:center; margin:4px 0;">
-        <span style="font-size:30px;">${iconFallback}</span>
+      <div class="coc-card-preview" style="height:54px; display:flex; align-items:center; justify-content:center; margin:4px 0;">
+        <span style="font-size:28px;">${iconFallback}</span>
       </div>
       ${statusBadge}
       <div style="margin-top:6px; width:100%; padding:4px 0; border-radius:7px; font-weight:900; font-size:11px; background:${isFull ? "#37474f" : (canAfford ? "#f57f17" : "#b71c1c")};">
@@ -408,18 +872,17 @@ function renderBuildShopItems() {
       </div>
     `;
 
-    // Render pratinjau gambar asli bangunan ke dalam kartu jika tersedia
     const spriteCanvas = getBuildingSpritePreview(type, thLvl);
     if (spriteCanvas) {
       const box = card.querySelector(".coc-card-preview");
       box.innerHTML = "";
       const c = document.createElement("canvas");
-      c.width = 56;
-      c.height = 56;
-      const r = Math.min(52 / spriteCanvas.width, 52 / spriteCanvas.height);
+      c.width = 54;
+      c.height = 54;
+      const r = Math.min(50 / spriteCanvas.width, 50 / spriteCanvas.height);
       const dw = spriteCanvas.width * r;
       const dh = spriteCanvas.height * r;
-      c.getContext("2d").drawImage(spriteCanvas, (56 - dw) / 2, (56 - dh) / 2, dw, dh);
+      c.getContext("2d").drawImage(spriteCanvas, (54 - dw) / 2, (54 - dh) / 2, dw, dh);
       box.appendChild(c);
     }
 
@@ -433,7 +896,7 @@ function renderBuildShopItems() {
         window.closeBuildShop();
         const banner = document.getElementById("coc-place-banner");
         const label = document.getElementById("coc-place-label");
-        if (label) label.textContent = `Ketuk tanah rumput untuk pasang ${info.name} (${info.cost} 🪙)`;
+        if (label) label.textContent = `Ketuk rumput hijau untuk pasang ${info.name} (${info.cost} 🪙)`;
         if (banner) banner.classList.remove("hidden");
       };
     }
@@ -448,14 +911,10 @@ function renderBuildShopItems() {
   }
 }
 
-// ==========================================
-// 3. HALAMAN BARAK & KOMPOSISI PASUKAN GAYA COC
-// ==========================================
 function renderBarracksComposition() {
   const capEl = document.getElementById("coc-barrack-cap");
   if (capEl) capEl.textContent = `${getCurrentArmyCount()} / ${getMaxCampCapacity()}`;
 
-  // Gambar pratinjau sprite Barbarian & Archer di kartu
   const barbPrev = document.getElementById("prev-troop-barb");
   if (barbPrev) {
     const bctx = barbPrev.getContext("2d");
@@ -518,9 +977,20 @@ window.refreshCocPanels = function () {
   const th = game.buildings.find(b => b.type === "town_hall");
   const thLvl = (th && th.level) || 1;
   const thBadge = document.getElementById("coc-th-badge");
-  if (thBadge) thBadge.textContent = `TH Lv.${thLvl}`;
+  if (thBadge) thBadge.textContent = `${thLvl}`;
 
-  // Hitung badge sisa bangunan yang belum dibangun
+  const campFill = document.getElementById("coc-camp-fill");
+  if (campFill) {
+    campFill.style.width = `${Math.min(100, (getCurrentArmyCount() / Math.max(1, getMaxCampCapacity())) * 100)}%`;
+  }
+
+  const isBusy = game.buildings.some(b => b.buildProgress !== undefined && b.buildProgress < 1);
+  const bText = isBusy ? "0/1" : "1/1";
+  ["coc-builder-status", "coc-builder-tag", "drawer-builder-count"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = bText;
+  });
+
   const thIdx = Math.max(0, Math.min(7, thLvl - 1));
   let totalRemaining = 0;
   Object.keys(BUILDING_INFO).forEach(type => {
@@ -536,17 +1006,13 @@ window.refreshCocPanels = function () {
   }
 
   const shopModal = document.getElementById("coc-shop-modal");
-  if (shopModal && !shopModal.classList.contains("hidden")) {
-    renderBuildShopItems();
-  }
+  if (shopModal && !shopModal.classList.contains("hidden")) renderBuildShopItems();
   const barrackModal = document.getElementById("barracks-modal");
-  if (barrackModal && !barrackModal.classList.contains("hidden")) {
-    renderBarracksComposition();
-  }
+  if (barrackModal && !barrackModal.classList.contains("hidden")) renderBarracksComposition();
 };
 
 // ==========================================
-// 4. MODAL UPGRADE TOWN HALL
+// 6. MODAL UPGRADE TOWN HALL
 // ==========================================
 (function injectTownHallModal() {
   if (document.getElementById("townhall-modal")) return;
@@ -686,7 +1152,7 @@ window.upgradeTownHall = function () {
 };
 
 // ==========================================
-// 5. KONTROL BARAK, PANEN, SERANG, RESET
+// 7. KONTROL BARAK, PANEN, SERANG, RESET
 // ==========================================
 window.openBarracks = function () {
   SoundFX.init();
@@ -702,7 +1168,7 @@ window.openBarracks = function () {
     msgEl.textContent = "🔨 Builder sedang menyelesaikan pembangunan Barak...";
     msgEl.style.color = "#ffd700";
   } else if (!readyBarracks) {
-    msgEl.textContent = "⚠️ Bangun Barak terlebih dahulu lewat tombol 🔨 BANGUN!";
+    msgEl.textContent = "⚠️ Bangun Barak terlebih dahulu lewat tombol 🔨 Bangun!";
     msgEl.style.color = "#ff8a80";
   } else {
     msgEl.textContent = `Ketuk kartu pasukan untuk mengatur komposisi serangan`;
@@ -802,24 +1268,28 @@ window.toggleRaidMode = function () {
   SoundFX.init();
   game.raidMode = !game.raidMode;
   window.cancelBuildPlacement();
+  selectBuildingOnMap(null);
 
   const btn = document.getElementById("coc-btn-raid");
   const label = document.getElementById("coc-raid-label");
-  const shopBtn = document.getElementById("coc-btn-shop");
+  const armyBtn = document.getElementById("coc-btn-army");
+  const resetBtn = document.getElementById("coc-btn-reset");
   const bottomRight = document.getElementById("coc-bottom-right");
   const troopPanel = document.getElementById("troop-panel");
 
   if (game.raidMode) {
     SoundFX.play("deploy");
-    if (label) label.textContent = "PULANG";
+    if (label) label.textContent = "Pulang";
     if (btn) btn.classList.add("on");
-    if (shopBtn) shopBtn.style.display = "none";
+    if (armyBtn) armyBtn.style.display = "none";
+    if (resetBtn) resetBtn.style.display = "none";
     if (bottomRight) bottomRight.style.display = "none";
     if (troopPanel) troopPanel.classList.remove("hidden");
   } else {
-    if (label) label.textContent = "SERANG";
+    if (label) label.textContent = "Tempur";
     if (btn) btn.classList.remove("on");
-    if (shopBtn) shopBtn.style.display = "flex";
+    if (armyBtn) armyBtn.style.display = "flex";
+    if (resetBtn) resetBtn.style.display = "flex";
     if (bottomRight) bottomRight.style.display = "flex";
     if (troopPanel) troopPanel.classList.add("hidden");
     game.troops = [];
@@ -838,10 +1308,11 @@ window.toggleRaidMode = function () {
 
 window.resetVillage = function () {
   if (game.raidMode) window.toggleRaidMode();
+  selectBuildingOnMap(null);
   game.troops = [];
   game.projectiles = [];
   game.slashEffects = [];
-  game.camera = { zoom: 1.18, offsetX: 0, offsetY: -25 };
+  game.camera = { zoom: 1.0, offsetX: 0, offsetY: 0, initializedDrone: false };
   updateIsoMetrics();
   game.gold = 900;
   game.elixir = 700;
@@ -852,7 +1323,7 @@ window.resetVillage = function () {
 };
 
 // ==========================================
-// 6. SIMULASI PERTARUNGAN & BUILDER
+// 8. SIMULASI PERTARUNGAN & BUILDER
 // ==========================================
 function spawnBattleTroop(type, gx, gy) {
   const cx = Math.max(0.3, Math.min(GRID_SIZE - 0.3, gx));
@@ -1087,7 +1558,7 @@ function updateSimulation(frameCount) {
 }
 
 // ==========================================
-// 7. KONTROL SENTUHAN: 1 JARI GESER & 2 JARI PINCH-ZOOM
+// 9. KONTROL SENTUHAN: 1 JARI GESER & 2 JARI PINCH-ZOOM
 // ==========================================
 canvas.style.touchAction = "none";
 
@@ -1140,7 +1611,6 @@ canvas.addEventListener("pointermove", (e) => {
     activePointers.set(e.pointerId, { x: sx, y: sy });
   }
 
-  // Gesture 2 Jari: Pinch-to-Zoom + Geser Halus
   if (activePointers.size === 2 && gestureState.mode === "pinch") {
     const info = getTwoPointerInfo();
     const scaleFactor = info.dist / gestureState.initialPinchDist;
@@ -1153,7 +1623,6 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
 
-  // Gesture 1 Jari: Geser Peta
   if (activePointers.size === 1 && gestureState.mode === "pan") {
     if (Math.hypot(sx - gestureState.startX, sy - gestureState.startY) > 10) {
       gestureState.dragged = true;
@@ -1192,7 +1661,10 @@ function handlePointerEnd(e) {
 
   const rect = canvas.getBoundingClientRect();
   const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
-  if (gx < 0 || gy < 0 || gx >= GRID_SIZE || gy >= GRID_SIZE) return;
+  if (gx < 0 || gy < 0 || gx >= GRID_SIZE || gy >= GRID_SIZE) {
+    selectBuildingOnMap(null);
+    return;
+  }
 
   if (game.raidMode) {
     if ((game.army[game.selectedDeployType] || 0) > 0) {
@@ -1203,22 +1675,35 @@ function handlePointerEnd(e) {
     return;
   }
 
-  // Ketuk bangunan di desa jika tidak sedang memasang bangunan baru
+  // Mode memindahkan bangunan yang dipilih
+  if (game.movingBuilding) {
+    const occupied = game.buildings.some(b => b !== game.movingBuilding && b.gx === gx && b.gy === gy);
+    if (!occupied) {
+      game.movingBuilding.gx = gx;
+      game.movingBuilding.gy = gy;
+      SoundFX.play("build");
+      spawnParticles(gx + 0.5, gy + 0.5, "#ffd54f", 10);
+      selectBuildingOnMap(game.movingBuilding);
+      window.cancelBuildPlacement();
+      saveGame();
+    }
+    return;
+  }
+
+  // Ketuk bangunan di desa untuk seleksi & tampilkan tombol aksi di pinggir layar
   if (!game.selectedBuildingType) {
     const tapped = game.buildings.find(b => b.gx === gx && b.gy === gy);
     if (tapped) {
       game.builder.tx = tapped.gx + 0.85;
       game.builder.ty = tapped.gy + 0.85;
-      if (tapped.type === "town_hall") {
-        window.openTownHall();
-      } else if (tapped.type === "barracks" || tapped.type === "army_camp") {
-        window.openBarracks();
-      }
+      selectBuildingOnMap(tapped);
+    } else {
+      selectBuildingOnMap(null);
     }
     return;
   }
 
-  // Pasang bangunan yang dipilih dari Toko Bangunan
+  // Pasang bangunan baru dari Toko
   const occupied = game.buildings.some(b => b.gx === gx && b.gy === gy);
   const info = BUILDING_INFO[game.selectedBuildingType];
   const th = game.buildings.find(b => b.type === "town_hall");
@@ -1227,7 +1712,7 @@ function handlePointerEnd(e) {
   if (!occupied && info && game.gold >= info.cost) {
     game.gold -= info.cost;
     const scaledHp = Math.round(info.maxHp * (1 + (curThLvl - 1) * 0.25));
-    game.buildings.push({
+    const newB = {
       type: game.selectedBuildingType,
       level: curThLvl,
       gx, gy,
@@ -1235,14 +1720,14 @@ function handlePointerEnd(e) {
       maxHp: scaledHp,
       angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false,
       buildProgress: 0.05
-    });
+    };
+    game.buildings.push(newB);
     game.builder.tx = gx + 0.95;
     game.builder.ty = gy + 0.95;
     SoundFX.play("build");
     game.deployRings.push({ x: gx + 0.5, y: gy + 0.5, radius: 0.1, life: 20 });
     spawnParticles(gx + 0.5, gy + 0.5, "#ffffff", 10);
 
-    // Otomatis tutup mode penempatan jika kuota bangunan jenis ini sudah penuh
     const maxAllowed = info.maxPerTh ? info.maxPerTh[Math.min(7, curThLvl - 1)] : 1;
     const builtNow = game.buildings.filter(b => b.type === game.selectedBuildingType).length;
     if (builtNow >= maxAllowed || game.gold < info.cost) {
@@ -1256,7 +1741,7 @@ canvas.addEventListener("pointerup", handlePointerEnd);
 canvas.addEventListener("pointercancel", handlePointerEnd);
 
 // ==========================================
-// 8. MULAI GAME
+// 10. MULAI GAME
 // ==========================================
 let frameCount = 0;
 function loop() {

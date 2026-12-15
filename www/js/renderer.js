@@ -1,4 +1,4 @@
-import { GRID_SIZE, TOWNHALL_LEVELS, game } from "./config.js";
+import { GRID_SIZE, TOWNHALL_LEVELS, BUILDING_INFO, game } from "./config.js";
 import {
   ANIM_DIRS,
   VILLAGE_BG_IMG,
@@ -12,12 +12,14 @@ import {
 
 export const canvas = document.getElementById("gameCanvas");
 export const ctx = canvas.getContext("2d");
-export const isoMetrics = { tw: 52, th: 26, originX: 400, originY: 60 };
+export const isoMetrics = { tw: 52, th: 42, originX: 400, originY: 60 };
 
+// Kalibrasi tepat pada 4 sudut lapangan rumput berlian di latar baru (drone view)
 const BG_CALIBRATION = {
-  topU: 0.405,
-  topV: 0.435,
-  spanU: 0.545
+  topU: 0.500,
+  topV: 0.088,
+  spanU: 0.576,
+  spanV: 0.830
 };
 
 let bgDrawBounds = null;
@@ -31,26 +33,37 @@ export function updateIsoMetrics() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 
-  const aspect = (VILLAGE_BG_IMG && VILLAGE_BG_IMG.naturalWidth > 0)
+  const hasBg = Boolean(VILLAGE_BG_IMG && VILLAGE_BG_IMG.naturalWidth > 0);
+  const aspect = hasBg
     ? (VILLAGE_BG_IMG.naturalHeight / VILLAGE_BG_IMG.naturalWidth)
     : 0.5625;
 
-  // Hitung batas zoom minimum agar gambar latar selalu menutupi seluruh layar (anti-garis potong)
+  // Rasio kemiringan isometrik menyesuaikan lapangan berlian pada gambar latar
+  const tileRatio = hasBg ? ((BG_CALIBRATION.spanV * aspect) / BG_CALIBRATION.spanU) : 0.65;
+
+  // Batas zoom-out minimum agar seluruh pemandangan luas (drone view) terlihat tanpa garis potong
   const minTwForWidth = (canvas.width * BG_CALIBRATION.spanU) / GRID_SIZE;
   const minTwForHeight = (canvas.height * BG_CALIBRATION.spanU) / (GRID_SIZE * aspect);
-  const hardMinTw = Math.max(30, minTwForWidth, minTwForHeight);
+  const hardMinTw = Math.max(18, minTwForWidth, minTwForHeight);
 
-  const baseDim = Math.max(canvas.width, canvas.height * 0.85);
-  const minZoom = Math.max(0.95, (hardMinTw * GRID_SIZE) / baseDim);
-  game.camera.zoom = Math.max(minZoom, Math.min(2.6, game.camera.zoom));
+  const baseDim = Math.max(canvas.width, canvas.height);
+  const minZoom = (hardMinTw * GRID_SIZE) / baseDim;
+  const maxZoom = minZoom * 3.2;
+
+  if (!game.camera.initializedDrone) {
+    game.camera.zoom = minZoom * 1.12;
+    game.camera.initializedDrone = true;
+  }
+
+  game.camera.zoom = Math.max(minZoom, Math.min(maxZoom, game.camera.zoom));
 
   const tw = Math.max(hardMinTw, (baseDim / GRID_SIZE) * game.camera.zoom);
-  const th = tw * 0.5;
+  const th = tw * tileRatio;
 
   const drawW = (GRID_SIZE * tw) / BG_CALIBRATION.spanU;
   const drawH = drawW * aspect;
 
-  // Kunci offsetX & offsetY agar pinggiran gambar latar tidak pernah keluar dari layar
+  // Kunci batas geser agar pinggiran gambar latar tidak pernah keluar dari layar
   const maxOffsetX = BG_CALIBRATION.topU * drawW - canvas.width / 2;
   const minOffsetX = canvas.width / 2 - (1 - BG_CALIBRATION.topU) * drawW;
   if (minOffsetX <= maxOffsetX) {
@@ -59,7 +72,7 @@ export function updateIsoMetrics() {
     game.camera.offsetX = 0;
   }
 
-  const baseOriginY = (canvas.height - GRID_SIZE * th) / 2 + 10;
+  const baseOriginY = (canvas.height - GRID_SIZE * th) / 2;
   const maxOffsetY = BG_CALIBRATION.topV * drawH - baseOriginY;
   const minOffsetY = canvas.height - (1 - BG_CALIBRATION.topV) * drawH - baseOriginY;
   if (minOffsetY <= maxOffsetY) {
@@ -182,12 +195,12 @@ function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, sh
   const drawX = center.x - drawW * 0.5;
   const drawY = center.y + th * yAnchorOffset - drawH;
 
-  const shGrad = ctx.createRadialGradient(center.x, center.y + th * 0.16, 3, center.x, center.y + th * 0.18, drawW * 0.44);
+  const shGrad = ctx.createRadialGradient(center.x, center.y + th * 0.12, 3, center.x, center.y + th * 0.14, drawW * 0.44);
   shGrad.addColorStop(0, "rgba(18, 42, 10, 0.42)");
   shGrad.addColorStop(1, "rgba(18, 42, 10, 0)");
   ctx.fillStyle = shGrad;
   ctx.beginPath();
-  ctx.ellipse(center.x, center.y + th * 0.18, drawW * 0.44, th * 0.46, 0, 0, Math.PI * 2);
+  ctx.ellipse(center.x, center.y + th * 0.14, drawW * 0.44, th * 0.42, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
@@ -200,7 +213,7 @@ function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, sh
 }
 
 // ==========================================
-// LATAR GAMBAR AIR TERJUN & PADANG RUMPUT + ANIMASI HIDUP
+// LATAR PEMANDANGAN LUAS DRONE VIEW + ANIMASI AIR TERJUN PELANGI
 // ==========================================
 function drawAnimatedEnvironment(frameCount) {
   const { tw, th } = isoMetrics;
@@ -217,83 +230,63 @@ function drawAnimatedEnvironment(frameCount) {
     bgDrawBounds = { x: drawX, y: drawY, w: drawW, h: drawH };
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    // Percikan kabut & riak kolam air terjun
-    const splashPos = bgNormToScreen(0.665, 0.375);
+    // Kabut & riak air terjun pelangi di kiri atas
+    const splashPos = bgNormToScreen(0.218, 0.180);
     const splashPulse = Math.sin(frameCount * 0.14) * 3;
     const mistGrad = ctx.createRadialGradient(
       splashPos.x, splashPos.y, 2,
-      splashPos.x, splashPos.y, tw * 0.72 + splashPulse
+      splashPos.x, splashPos.y, tw * 0.85 + splashPulse
     );
-    mistGrad.addColorStop(0, "rgba(255, 255, 255, 0.55)");
-    mistGrad.addColorStop(0.5, "rgba(224, 247, 250, 0.25)");
+    mistGrad.addColorStop(0, "rgba(255, 255, 255, 0.52)");
+    mistGrad.addColorStop(0.5, "rgba(224, 247, 250, 0.22)");
     mistGrad.addColorStop(1, "rgba(224, 247, 250, 0)");
     ctx.fillStyle = mistGrad;
     ctx.beginPath();
-    ctx.ellipse(splashPos.x, splashPos.y, tw * 0.75 + splashPulse, th * 0.55, 0, 0, Math.PI * 2);
+    ctx.ellipse(splashPos.x, splashPos.y, tw * 0.9 + splashPulse, th * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const ringT = (frameCount % 45) / 45;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - ringT) * 0.45})`;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(splashPos.x, splashPos.y + 3, tw * (0.2 + ringT * 0.55), th * (0.15 + ringT * 0.38), 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Kilau arus sungai
+    // Kilau arus sungai kiri dan kanan
     const riverPoints = [
-      { u: 0.715, v: 0.495 },
-      { u: 0.765, v: 0.575 },
-      { u: 0.855, v: 0.640 },
-      { u: 0.935, v: 0.705 }
+      { u: 0.155, v: 0.295 },
+      { u: 0.115, v: 0.460 },
+      { u: 0.135, v: 0.655 },
+      { u: 0.285, v: 0.835 },
+      { u: 0.865, v: 0.725 },
+      { u: 0.755, v: 0.855 }
     ];
     riverPoints.forEach((rp, idx) => {
-      const shift = ((frameCount * 0.0004 + idx * 0.25) % 0.03);
-      const p = bgNormToScreen(rp.u + shift, rp.v + shift * 0.6);
-      const alpha = 0.25 + Math.abs(Math.sin(frameCount * 0.08 + idx)) * 0.35;
+      const shift = ((frameCount * 0.0003 + idx * 0.22) % 0.025);
+      const p = bgNormToScreen(rp.u + shift, rp.v + shift * 0.5);
+      const alpha = 0.22 + Math.abs(Math.sin(frameCount * 0.08 + idx)) * 0.32;
       ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(p.x - 8, p.y - 3);
-      ctx.lineTo(p.x + 8, p.y + 3);
+      ctx.moveTo(p.x - 7, p.y - 2);
+      ctx.lineTo(p.x + 7, p.y + 2);
       ctx.stroke();
     });
-
-    // Helai rumput halus bergoyang
-    const windSway = Math.sin(frameCount * 0.05) * (tw * 0.04);
-    for (let y = 1; y < GRID_SIZE - 1; y += 2) {
-      for (let x = 1; x < GRID_SIZE - 1; x += 2) {
-        if ((x * 7 + y * 13) % 5 === 0) {
-          const c = gridToScreen(x + 0.5, y + 0.5);
-          ctx.strokeStyle = "rgba(62, 118, 28, 0.55)";
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(c.x - 2, c.y + 1);
-          ctx.lineTo(c.x - 3 + windSway, c.y - 3);
-          ctx.moveTo(c.x + 2, c.y);
-          ctx.lineTo(c.x + 3 + windSway, c.y - 3.5);
-          ctx.stroke();
-        }
-      }
-    }
   } else {
     bgDrawBounds = null;
     ctx.fillStyle = "#2b4d24";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  const showGrid = Boolean(game.selectedBuildingType && !game.raidMode);
+  // Tampilkan kotak grid saat memasang atau memindahkan bangunan
+  const showGrid = Boolean((game.selectedBuildingType || game.movingBuilding) && !game.raidMode);
   if (showGrid) {
     for (let y = 0; y < GRID_SIZE; y++) {
       for (let x = 0; x < GRID_SIZE; x++) {
-        drawIsoDiamond(x, y, null, "rgba(255, 255, 255, 0.24)", 0.9);
+        drawIsoDiamond(x, y, null, "rgba(255, 255, 255, 0.28)", 0.9);
       }
     }
     if (game.hoverTile) {
-      const occupied = game.buildings.some(b => b.gx === game.hoverTile.gx && b.gy === game.hoverTile.gy);
+      const occupied = game.buildings.some(
+        b => b !== game.movingBuilding && b.gx === game.hoverTile.gx && b.gy === game.hoverTile.gy
+      );
       drawIsoDiamond(
         game.hoverTile.gx,
         game.hoverTile.gy,
-        occupied ? "rgba(239, 83, 80, 0.45)" : "rgba(255, 238, 88, 0.42)",
+        occupied ? "rgba(239, 83, 80, 0.45)" : "rgba(255, 238, 88, 0.45)",
         "#ffffff",
         1.6
       );
@@ -302,49 +295,35 @@ function drawAnimatedEnvironment(frameCount) {
 }
 
 function drawSunlightAndMotes(frameCount) {
-  for (let i = 0; i < 14; i++) {
-    const px = ((i * 113 + frameCount * 0.28) % canvas.width);
-    const py = ((i * 71 + Math.sin(frameCount * 0.02 + i) * 26 + frameCount * 0.14) % canvas.height);
-    const alpha = 0.25 + Math.abs(Math.sin(frameCount * 0.04 + i)) * 0.45;
+  for (let i = 0; i < 12; i++) {
+    const px = ((i * 113 + frameCount * 0.25) % canvas.width);
+    const py = ((i * 71 + Math.sin(frameCount * 0.02 + i) * 24 + frameCount * 0.12) % canvas.height);
+    const alpha = 0.22 + Math.abs(Math.sin(frameCount * 0.04 + i)) * 0.4;
     ctx.fillStyle = i % 3 === 0 ? `rgba(255, 255, 255, ${alpha})` : `rgba(255, 248, 190, ${alpha})`;
     ctx.beginPath();
-    ctx.arc(px, py, i % 3 === 0 ? 1.6 : 1.3, 0, Math.PI * 2);
+    ctx.arc(px, py, 1.4, 0, Math.PI * 2);
     ctx.fill();
   }
-}
-
-function drawCloudShadows(frameCount) {
-  const { tw, th } = isoMetrics;
-  ctx.save();
-  ctx.fillStyle = "rgba(10, 32, 8, 0.07)";
-  for (let i = 0; i < 2; i++) {
-    const progress = ((frameCount * 0.006) + i * 9.5) % 24 - 4;
-    const pos = gridToScreen(progress, 4 + i * 5.5);
-    ctx.beginPath();
-    ctx.ellipse(pos.x, pos.y, tw * 2.8, th * 1.6, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
 }
 
 function drawButterflies(frameCount) {
-  for (let i = 0; i < 5; i++) {
-    const gx = 2 + i * 2.8 + Math.sin(frameCount * 0.022 + i * 2) * 2.0;
+  for (let i = 0; i < 4; i++) {
+    const gx = 2 + i * 3.1 + Math.sin(frameCount * 0.022 + i * 2) * 2.0;
     const gy = 2 + ((i * 2.9) % 11) + Math.cos(frameCount * 0.026 + i) * 2.0;
     const pos = gridToScreen(gx, gy);
-    const wing = Math.abs(Math.sin(frameCount * 0.36 + i)) * 3.5 + 1;
+    const wing = Math.abs(Math.sin(frameCount * 0.36 + i)) * 3.2 + 1;
     const floatY = Math.sin(frameCount * 0.1 + i) * 4;
 
     ctx.fillStyle = i % 2 === 0 ? "#fff59d" : "#ffffff";
     ctx.beginPath();
-    ctx.ellipse(pos.x - 1.5, pos.y - 12 + floatY, wing, 2, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(pos.x + 1.5, pos.y - 12 + floatY, wing, 2, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(pos.x - 1.5, pos.y - 10 + floatY, wing, 2, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(pos.x + 1.5, pos.y - 10 + floatY, wing, 2, 0.4, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
 // ==========================================
-// TOWN HALL (LEVEL 1 - 8)
+// TOWN HALL & BANGUNAN EVOLUSI (1 - 8)
 // ==========================================
 function drawTownHall3D(b, frameCount, shakeX, flash) {
   const { tw, th } = isoMetrics;
@@ -356,60 +335,28 @@ function drawTownHall3D(b, frameCount, shakeX, flash) {
   const spriteCanvas = TOWNHALL_SPRITES[lvl - 1];
 
   if (spriteCanvas) {
-    const info = drawLeveledSpriteBuilding(b, spriteCanvas, lvlInfo ? lvlInfo.scale : 1.55, 0.52, shakeX, flash);
-
-    if (lvl >= 4) {
-      const torchPulse = 0.22 + Math.sin(frameCount * 0.25) * 0.08;
-      const torchX = center.x + info.drawW * 0.14;
-      const torchY = center.y + th * 0.16;
-      const glow = ctx.createRadialGradient(torchX, torchY, 1, torchX, torchY, tw * 0.22);
-      glow.addColorStop(0, `rgba(255, 213, 79, ${torchPulse})`);
-      glow.addColorStop(1, "rgba(255, 160, 0, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(torchX, torchY, tw * 0.22, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const info = drawLeveledSpriteBuilding(b, spriteCanvas, lvlInfo ? lvlInfo.scale : 1.55, 0.45, shakeX, flash);
 
     if (lvl >= 2 && frameCount % 18 === 0) {
       game.smokePuffs.push({ x: center.x - tw * 0.14, y: info.drawY + info.drawH * 0.18, r: 2.2, life: 48 });
-    }
-
-    if (!game.raidMode) {
-      const badgeY = center.y + th * 0.56;
-      ctx.fillStyle = "rgba(28, 16, 6, 0.88)";
-      ctx.beginPath();
-      ctx.roundRect(center.x - 17, badgeY - 7, 34, 14, 5);
-      ctx.fill();
-      ctx.strokeStyle = "#ffd700";
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      ctx.fillStyle = "#ffe082";
-      ctx.font = "bold 9px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`Lv.${lvl}`, center.x, badgeY + 3);
     }
     return;
   }
 
   drawBuildingFootprint(b.gx, b.gy, 1.05);
   drawIsoPrism(b.gx, b.gy, 0.92, th * 0.28, "#b0bec5", "#78909c", "#546e7a", shakeX, "#263238");
-  const body = drawIsoPrism(b.gx, b.gy, 0.80, th * 1.15, flash ? "#fff" : "#ffe0b2", "#e6b88a", "#c4905e", shakeX, "#4e342e");
-  const apex = { x: body.center.x, y: body.tTop.y - th * 0.8 };
+  const body = drawIsoPrism(b.gx, b.gy, 0.80, th * 0.95, flash ? "#fff" : "#ffe0b2", "#e6b88a", "#c4905e", shakeX, "#4e342e");
+  const apex = { x: body.center.x, y: body.tTop.y - th * 0.65 };
   drawQuad(body.tLeft, body.tBot, apex, apex, flash ? "#ff8a80" : "#c62828", "#4a0000");
   drawQuad(body.tBot, body.tRight, apex, apex, flash ? "#ff5252" : "#8e0000", "#3a0000");
 }
 
-// ==========================================
-// BANGUNAN EVOLUSI OTOMATIS PER LEVEL TH (1 - 8)
-// ==========================================
 function drawBarracks3D(b, frameCount, shakeX, flash) {
   const thIdx = getTownHallLevel() - 1;
   const sprite = BUILDING_LEVEL_SPRITES.barracks[thIdx];
   if (sprite) {
     const scales = [1.22, 1.26, 1.38, 1.36, 1.42, 1.44, 1.48, 1.54];
-    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.35, 0.44, shakeX, flash);
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.35, 0.38, shakeX, flash);
   }
 }
 
@@ -418,16 +365,7 @@ function drawStorage3D(b, kind, frameCount, shakeX, flash) {
   const sprite = BUILDING_LEVEL_SPRITES[kind] && BUILDING_LEVEL_SPRITES[kind][thIdx];
   if (sprite) {
     const scales = [0.95, 1.02, 1.06, 1.14, 1.22, 1.28, 1.34, 1.40];
-    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.15, 0.40, shakeX, flash);
-
-    if (frameCount % 26 === 0) {
-      const col = kind === "gold_storage" ? "#ffd700" : (kind === "elixir_storage" ? "#f48fb1" : "#ce93d8");
-      game.particles.push({
-        x: b.gx + 0.3 + Math.random() * 0.4,
-        y: b.gy + 0.3 + Math.random() * 0.4,
-        vx: 0, vy: -0.015, color: col, life: 16
-      });
-    }
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.15, 0.35, shakeX, flash);
   }
 }
 
@@ -436,7 +374,7 @@ function drawArcherTower3D(b, frameCount, shakeX, flash) {
   const sprite = BUILDING_LEVEL_SPRITES.archer_tower[thIdx];
   if (sprite) {
     const scales = [0.92, 0.96, 1.04, 1.08, 1.14, 1.18, 1.26, 1.34];
-    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.40, shakeX, flash);
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.35, shakeX, flash);
   }
 }
 
@@ -445,15 +383,7 @@ function drawDragonTower3D(b, frameCount, shakeX, flash) {
   const sprite = BUILDING_LEVEL_SPRITES.dragon_tower[thIdx];
   if (sprite) {
     const scales = [0.98, 1.04, 1.14, 1.18, 1.22, 1.28, 1.44, 1.54];
-    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.20, 0.42, shakeX, flash);
-
-    if (thIdx >= 5 && frameCount % 16 === 0) {
-      const emberCol = thIdx === 7 ? "#80d8ff" : "#ff9100";
-      game.particles.push({
-        x: b.gx + 0.55, y: b.gy + 0.45,
-        vx: 0.012, vy: -0.018, color: emberCol, life: 18
-      });
-    }
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.20, 0.36, shakeX, flash);
   }
 }
 
@@ -463,7 +393,7 @@ function drawCannon3D(b, center, shakeX, flash) {
   if (sprite) {
     const scales = [1.02, 1.05, 1.08, 1.10, 1.12, 1.16, 1.24, 1.28];
     const recX = -(b.recoil || 0) * 0.45;
-    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.40, shakeX + recX, flash);
+    drawLeveledSpriteBuilding(b, sprite, scales[thIdx] || 1.12, 0.35, shakeX + recX, flash);
   }
 }
 
@@ -472,120 +402,64 @@ function drawArmyCamp3D(b, frameCount, center, flash) {
   drawBuildingFootprint(b.gx, b.gy, 1.05);
 
   ctx.strokeStyle = "#78909c";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.ellipse(center.x, center.y, tw * 0.42, th * 0.42, 0, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = "#4e342e";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(center.x - 7, center.y + 2); ctx.lineTo(center.x + 7, center.y - 3);
-  ctx.moveTo(center.x - 6, center.y - 3); ctx.lineTo(center.x + 6, center.y + 2);
+  ctx.moveTo(center.x - 6, center.y + 2); ctx.lineTo(center.x + 6, center.y - 2);
+  ctx.moveTo(center.x - 5, center.y - 2); ctx.lineTo(center.x + 5, center.y + 2);
   ctx.stroke();
 
-  const flicker = Math.sin(frameCount * 0.35) * 2.5;
+  const flicker = Math.sin(frameCount * 0.35) * 2;
   ctx.fillStyle = flash ? "#fff" : "#e64a19";
   ctx.beginPath();
-  ctx.arc(center.x, center.y - 4, th * 0.3, 0, Math.PI * 2);
+  ctx.arc(center.x, center.y - 3, th * 0.22, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#ff9800";
   ctx.beginPath();
-  ctx.arc(center.x, center.y - 6 - flicker * 0.3, th * 0.21, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#fff59d";
-  ctx.beginPath();
-  ctx.arc(center.x, center.y - 7 - flicker * 0.5, th * 0.12, 0, Math.PI * 2);
+  ctx.arc(center.x, center.y - 5 - flicker * 0.3, th * 0.15, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function drawGoldMine3D(b, frameCount, center, shakeX, flash) {
   const { tw, th } = isoMetrics;
   drawBuildingFootprint(b.gx, b.gy, 0.98);
-
-  drawIsoPrism(b.gx, b.gy, 0.84, th * 0.82, flash ? "#fff" : "#8d6e63", "#5d4037", "#3e2723", shakeX, "#261815");
-
-  const tunnelX = center.x - tw * 0.16;
-  const tunnelY = center.y + th * 0.08;
-  ctx.fillStyle = "#1c1411";
-  ctx.fillRect(tunnelX - tw * 0.09, tunnelY - th * 0.45, tw * 0.18, th * 0.45);
-  ctx.strokeStyle = "#a1887f";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(tunnelX - tw * 0.09, tunnelY - th * 0.45, tw * 0.18, th * 0.45);
-
-  const cartX = tunnelX - tw * 0.06;
-  const cartY = tunnelY + th * 0.12;
-  ctx.fillStyle = "#455a64";
-  ctx.fillRect(cartX - 6, cartY - 5, 12, 5);
-
-  const shine = Math.abs(Math.sin(frameCount * 0.09));
-  ctx.fillStyle = shine > 0.65 ? "#fff9c4" : "#ffd700";
+  drawIsoPrism(b.gx, b.gy, 0.84, th * 0.65, flash ? "#fff" : "#8d6e63", "#5d4037", "#3e2723", shakeX, "#261815");
+  ctx.fillStyle = "#ffd700";
   ctx.beginPath();
-  ctx.arc(cartX - 2, cartY - 6, 3, 0, Math.PI * 2);
-  ctx.arc(cartX + 2, cartY - 6, 2.8, 0, Math.PI * 2);
+  ctx.arc(center.x - 3, center.y + 2, 3.2, 0, Math.PI * 2);
+  ctx.arc(center.x + 3, center.y + 2, 3, 0, Math.PI * 2);
   ctx.fill();
-
-  ctx.save();
-  ctx.translate(center.x + tw * 0.22, center.y - th * 0.38);
-  ctx.rotate(frameCount * 0.06);
-  ctx.strokeStyle = "#d7ccc8";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-  ctx.moveTo(-5.5, 0); ctx.lineTo(5.5, 0);
-  ctx.moveTo(0, -5.5); ctx.lineTo(0, 5.5);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function drawElixirCollector3D(b, frameCount, center, shakeX, flash) {
   const { tw, th } = isoMetrics;
   drawBuildingFootprint(b.gx, b.gy, 0.96);
-
-  drawIsoPrism(b.gx, b.gy, 0.78, th * 0.28, flash ? "#fff" : "#90a4ae", "#607d8b", "#37474f", shakeX, "#263238");
+  drawIsoPrism(b.gx, b.gy, 0.78, th * 0.25, flash ? "#fff" : "#90a4ae", "#607d8b", "#37474f", shakeX, "#263238");
 
   const tankW = tw * 0.36;
-  const tankH = th * 1.15;
+  const tankH = th * 0.85;
   const tankX = center.x - tankW * 0.5;
-  const tankY = center.y - th * 0.22 - tankH;
+  const tankY = center.y - th * 0.18 - tankH;
 
-  ctx.fillStyle = "rgba(225, 190, 231, 0.32)";
+  ctx.fillStyle = "rgba(225, 190, 231, 0.35)";
   ctx.fillRect(tankX, tankY, tankW, tankH);
-
-  const fillRatio = 0.68 + Math.sin(frameCount * 0.08) * 0.1;
-  const liqH = tankH * fillRatio;
-  const liqGrad = ctx.createLinearGradient(tankX, tankY + tankH - liqH, tankX + tankW, tankY + tankH);
-  liqGrad.addColorStop(0, "#f3e5f5");
-  liqGrad.addColorStop(0.3, "#e040fb");
-  liqGrad.addColorStop(1, "#7b1fa2");
-  ctx.fillStyle = liqGrad;
-  ctx.fillRect(tankX + 1.5, tankY + tankH - liqH, tankW - 3, liqH - 1);
-
-  const bubY = tankY + tankH - ((frameCount * 0.45) % Math.max(8, liqH - 4));
-  ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-  ctx.beginPath();
-  ctx.arc(center.x - 2, bubY, 1.6, 0, Math.PI * 2);
-  ctx.fill();
-
+  ctx.fillStyle = "#e040fb";
+  ctx.fillRect(tankX + 1.5, tankY + tankH * 0.3, tankW - 3, tankH * 0.68);
   ctx.strokeStyle = "#cfd8dc";
-  ctx.lineWidth = 1.4;
   ctx.strokeRect(tankX, tankY, tankW, tankH);
-
-  const pistonOffset = Math.sin(frameCount * 0.16) * 2.5;
-  ctx.fillStyle = "#ffb300";
-  ctx.fillRect(tankX - 2, tankY - 4 + pistonOffset, tankW + 4, 4.5);
-  ctx.strokeStyle = "#5d4037";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(tankX - 2, tankY - 4 + pistonOffset, tankW + 4, 4.5);
 }
 
 function drawWall3D(b, shakeX, flash) {
   const { th } = isoMetrics;
   drawBuildingFootprint(b.gx, b.gy, 0.82);
   drawIsoPrism(
-    b.gx, b.gy, 0.86, th * 0.88,
+    b.gx, b.gy, 0.86, th * 0.68,
     flash ? "#fff" : "#eceff1",
     flash ? "#ffe082" : "#b0bec5",
     flash ? "#ffd54f" : "#78909c",
@@ -596,16 +470,14 @@ function drawWall3D(b, shakeX, flash) {
 function drawConstructionScaffolding(b, progress) {
   const { tw, th } = isoMetrics;
   const center = gridToScreen(b.gx + 0.5, b.gy + 0.5);
-  const h = th * 1.15;
+  const h = th * 0.95;
   const w = tw * 0.38;
 
   ctx.strokeStyle = "#8d6e63";
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2;
   [
     { x: center.x - w, y: center.y },
-    { x: center.x + w, y: center.y },
-    { x: center.x, y: center.y - th * 0.35 },
-    { x: center.x, y: center.y + th * 0.35 }
+    { x: center.x + w, y: center.y }
   ].forEach(p => {
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
@@ -613,19 +485,8 @@ function drawConstructionScaffolding(b, progress) {
     ctx.stroke();
   });
 
-  ctx.strokeStyle = "#d7a16b";
-  ctx.lineWidth = 1.8;
-  for (let lvl = 0.35; lvl <= 0.95; lvl += 0.3) {
-    const yOff = h * lvl;
-    ctx.beginPath();
-    ctx.moveTo(center.x - w, center.y - yOff);
-    ctx.lineTo(center.x, center.y + th * 0.35 - yOff);
-    ctx.lineTo(center.x + w, center.y - yOff);
-    ctx.stroke();
-  }
-
   const barW = tw * 0.72;
-  const barY = center.y - h - 10;
+  const barY = center.y - h - 8;
   ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
   ctx.fillRect(center.x - barW / 2, barY, barW, 5);
   ctx.fillStyle = "#ffca28";
@@ -647,6 +508,18 @@ function drawBuilding3D(b, frameCount, isTargeted) {
     return;
   }
 
+  // Sorotan lingkaran putih/emas saat bangunan dipilih di desa (seperti Gambar 2)
+  const isSelected = !game.raidMode && game.selectedVillageBuilding === b;
+  if (isSelected) {
+    const pulse = 1 + Math.sin(frameCount * 0.16) * 0.06;
+    drawIsoDiamond(b.gx, b.gy, "rgba(255, 255, 255, 0.22)", "#fff59d", 2.2);
+    ctx.strokeStyle = "rgba(255, 238, 88, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(center.x, center.y, tw * 0.54 * pulse, th * 0.54 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   if (isTargeted && game.raidMode) {
     const pulse = 1 + Math.sin(frameCount * 0.25) * 0.08;
     ctx.strokeStyle = "rgba(255, 82, 82, 0.85)";
@@ -661,7 +534,7 @@ function drawBuilding3D(b, frameCount, isTargeted) {
 
   ctx.save();
   if (buildProg < 1) {
-    const riseOffset = (1 - buildProg) * th * 0.55;
+    const riseOffset = (1 - buildProg) * th * 0.45;
     ctx.translate(0, riseOffset);
     ctx.globalAlpha = 0.72 + buildProg * 0.28;
   }
@@ -690,6 +563,27 @@ function drawBuilding3D(b, frameCount, isTargeted) {
 
   ctx.restore();
 
+  // Label nama & level di atas bangunan saat diketuk (gaya CoC)
+  if (isSelected) {
+    const info = BUILDING_INFO[b.type];
+    const title = `${info ? info.name : b.type} (Lv.${b.level || 1})`;
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    const textW = ctx.measureText(title).width + 14;
+    const labelY = center.y - th * 1.15;
+
+    ctx.fillStyle = "rgba(20, 14, 10, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(center.x - textW / 2, labelY - 12, textW, 18, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#ffd54f";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff";
+    ctx.fillText(title, center.x, labelY + 1);
+  }
+
   if (buildProg < 1) {
     drawConstructionScaffolding(b, buildProg);
   }
@@ -697,9 +591,9 @@ function drawBuilding3D(b, frameCount, isTargeted) {
   if (b.hp < b.maxHp) {
     const bw = tw * 0.78;
     ctx.fillStyle = "rgba(0,0,0,0.8)";
-    ctx.fillRect(center.x - bw / 2, center.y - th * 1.95, bw, 4.5);
+    ctx.fillRect(center.x - bw / 2, center.y - th * 1.55, bw, 4.5);
     ctx.fillStyle = "#2ecc71";
-    ctx.fillRect(center.x - bw / 2, center.y - th * 1.95, bw * (b.hp / b.maxHp), 4.5);
+    ctx.fillRect(center.x - bw / 2, center.y - th * 1.55, bw * (b.hp / b.maxHp), 4.5);
   }
 }
 
@@ -813,13 +707,6 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
       if (frames && frames.length > 0) {
         frameIdx = Math.floor((frameCount * 0.25 + id) % frames.length);
       }
-      if (frameCount % 8 === 0) {
-        game.particles.push({
-          x: gx - facing * 0.12, y: gy,
-          vx: -facing * 0.015, vy: -0.01,
-          color: "rgba(235, 225, 195, 0.75)", life: 13
-        });
-      }
     } else {
       frames = ARCHER_LPC_ANIMS.idle[dirKey] || ARCHER_LPC_ANIMS.idle.down;
       frameIdx = 0;
@@ -883,14 +770,6 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     const drawH = isoMetrics.tw * SPRITE_SCALE.barbarian;
     const drawW = drawH * (frameW / frameH);
 
-    if (isMoving && frameCount % 8 === 0) {
-      game.particles.push({
-        x: gx - facing * 0.12, y: gy,
-        vx: -facing * 0.015, vy: -0.01,
-        color: "rgba(235, 225, 195, 0.75)", life: 13
-      });
-    }
-
     ctx.fillStyle = "rgba(15, 36, 8, 0.36)";
     ctx.beginPath();
     ctx.ellipse(pos.x, pos.y + 2, isoMetrics.tw * 0.32, isoMetrics.th * 0.32, 0, 0, Math.PI * 2);
@@ -950,10 +829,6 @@ function drawProjectiles() {
       ctx.beginPath();
       ctx.arc(scr.x, scr.y - 6, 4.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#90a4ae";
-      ctx.beginPath();
-      ctx.arc(scr.x - 1.2, scr.y - 7.2, 1.4, 0, Math.PI * 2);
-      ctx.fill();
     } else if (p.type === "dragonfire") {
       const fireGrad = ctx.createRadialGradient(scr.x, scr.y - 8, 1, scr.x, scr.y - 8, 7);
       fireGrad.addColorStop(0, "#fff59d");
@@ -967,24 +842,12 @@ function drawProjectiles() {
       ctx.save();
       ctx.translate(scr.x, scr.y - 8);
       ctx.rotate(ang);
-
       ctx.strokeStyle = "#8d6e63";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(-8, 0);
       ctx.lineTo(6, 0);
       ctx.stroke();
-
-      ctx.fillStyle = "#eceff1";
-      ctx.beginPath();
-      ctx.moveTo(9, 0);
-      ctx.lineTo(5, -2.5);
-      ctx.lineTo(5, 2.5);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#fff59d";
-      ctx.fillRect(-9, -2, 3, 4);
       ctx.restore();
     }
   });
@@ -993,7 +856,6 @@ function drawProjectiles() {
 export function renderScene(frameCount) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Tampilkan layar pemuat halus hingga gambar latar & bangunan selesai dimuat (anti-tampilan lama)
   if (!ASSETS_READY) {
     ctx.fillStyle = "#233d1d";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1042,21 +904,13 @@ export function renderScene(frameCount) {
     const alpha = s.life / 10;
 
     ctx.save();
-    ctx.translate(scr.x, scr.y - isoMetrics.th * 0.6);
+    ctx.translate(scr.x, scr.y - isoMetrics.th * 0.5);
     ctx.scale(s.facing, 1);
-
     ctx.strokeStyle = `rgba(255, 215, 0, ${alpha})`;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(0, 0, r, -1.0, 0.9);
     ctx.stroke();
-
-    ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.92, -0.85, 0.75);
-    ctx.stroke();
-
     ctx.restore();
     return s.life > 0;
   });
@@ -1101,6 +955,5 @@ export function renderScene(frameCount) {
   });
 
   drawButterflies(frameCount);
-  drawCloudShadows(frameCount);
   drawSunlightAndMotes(frameCount);
 }
