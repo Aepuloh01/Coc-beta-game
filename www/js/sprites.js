@@ -1,6 +1,6 @@
 export const SPRITE_SCALE = {
-  barbarian: 1.95,
-  archerLpc: 1.00
+  barbarian: 0.92,
+  archerLpc: 0.54
 };
 
 export const UNIT_FOLDERS = ["barbarian", "archer"];
@@ -38,7 +38,6 @@ function trackCriticalLoad(doneCallback) {
   };
 }
 
-// Pengaman maksimal 1.5 detik agar game tidak pernah macet di layar loading
 setTimeout(() => { ASSETS_READY = true; }, 1500);
 
 function loadImageCandidates(candidates, onSuccess, isCritical = false) {
@@ -103,7 +102,6 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
   const data = imgData.data;
   const totalPx = sw * sh;
 
-  // 1. Hapus latar hitam dengan tepi anti-alias halus
   for (let p = 0; p < totalPx; p++) {
     const i = p * 4;
     const maxC = Math.max(data[i], data[i + 1], data[i + 2]);
@@ -114,7 +112,6 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
     }
   }
 
-  // 2. Deteksi komponen terpisah & hanya pertahankan bangunan utama
   const compId = new Int32Array(totalPx);
   const compSizes = [0];
   const compMaxY = [0];
@@ -164,7 +161,6 @@ function extractBlackBgSprite(img, u1, v1, u2, v2) {
   for (let p = 0; p < totalPx; p++) {
     const cid = compId[p];
     if (cid > 0 && cid !== largestCid) {
-      // Buang label teks/pil merah di bagian bawah serta objek terpisah kecil
       const isBelowMain = compMaxY[cid] > mainBottomY - 4;
       const isTooSmall = compSizes[cid] < largestSize * 0.35;
       if (isBelowMain || isTooSmall) {

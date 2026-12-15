@@ -20,7 +20,6 @@ export const TOWNHALL_LEVELS = [
   { level: 8, name: "Istana Utama (Lv. 8)",    maxHp: 4000, upgradeCost: 0,    scale: 1.88 }
 ];
 
-// maxPerTh = batas maksimal bangunan berdasarkan Town Hall Lv. 1 - Lv. 8
 export const BUILDING_INFO = {
   town_hall:        { name: "Town Hall",     cost: 0,   maxHp: 700, category: "utama",    maxPerTh: [1, 1, 1, 1, 1, 1, 1, 1] },
   army_camp:        { name: "Army Camp",     cost: 150, maxHp: 250, category: "pasukan",  maxPerTh: [1, 2, 2, 3, 3, 4, 4, 4] },
@@ -37,8 +36,8 @@ export const BUILDING_INFO = {
 };
 
 export const TROOP_STATS = {
-  barbarian: { name: "Barbarian", hp: 130, speed: 0.036, range: 0.72, damage: 22, cost: 20, housing: 1 },
-  archer:    { name: "Archer",    hp: 75,  speed: 0.042, range: 3.50, damage: 15, cost: 25, housing: 1 }
+  barbarian: { name: "Barbarian", hp: 130, speed: 0.018, range: 0.72, damage: 22, cost: 20, housing: 1 },
+  archer:    { name: "Archer",    hp: 75,  speed: 0.022, range: 3.50, damage: 15, cost: 25, housing: 1 }
 };
 
 export const BORDER_TREES = [];

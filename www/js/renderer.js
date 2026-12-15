@@ -14,7 +14,6 @@ export const canvas = document.getElementById("gameCanvas");
 export const ctx = canvas.getContext("2d");
 export const isoMetrics = { tw: 52, th: 42, originX: 400, originY: 60 };
 
-// Kalibrasi tepat pada 4 sudut lapangan rumput berlian di latar baru (drone view)
 const BG_CALIBRATION = {
   topU: 0.500,
   topV: 0.088,
@@ -38,10 +37,8 @@ export function updateIsoMetrics() {
     ? (VILLAGE_BG_IMG.naturalHeight / VILLAGE_BG_IMG.naturalWidth)
     : 0.5625;
 
-  // Rasio kemiringan isometrik menyesuaikan lapangan berlian pada gambar latar
   const tileRatio = hasBg ? ((BG_CALIBRATION.spanV * aspect) / BG_CALIBRATION.spanU) : 0.65;
 
-  // Batas zoom-out minimum agar seluruh pemandangan luas (drone view) terlihat tanpa garis potong
   const minTwForWidth = (canvas.width * BG_CALIBRATION.spanU) / GRID_SIZE;
   const minTwForHeight = (canvas.height * BG_CALIBRATION.spanU) / (GRID_SIZE * aspect);
   const hardMinTw = Math.max(18, minTwForWidth, minTwForHeight);
@@ -63,7 +60,6 @@ export function updateIsoMetrics() {
   const drawW = (GRID_SIZE * tw) / BG_CALIBRATION.spanU;
   const drawH = drawW * aspect;
 
-  // Kunci batas geser agar pinggiran gambar latar tidak pernah keluar dari layar
   const maxOffsetX = BG_CALIBRATION.topU * drawW - canvas.width / 2;
   const minOffsetX = canvas.width / 2 - (1 - BG_CALIBRATION.topU) * drawW;
   if (minOffsetX <= maxOffsetX) {
@@ -212,9 +208,6 @@ function drawLeveledSpriteBuilding(b, spriteCanvas, scaleMult, yAnchorOffset, sh
   return { center, drawX, drawY, drawW, drawH };
 }
 
-// ==========================================
-// LATAR PEMANDANGAN LUAS DRONE VIEW + ANIMASI AIR TERJUN PELANGI
-// ==========================================
 function drawAnimatedEnvironment(frameCount) {
   const { tw, th } = isoMetrics;
 
@@ -230,7 +223,6 @@ function drawAnimatedEnvironment(frameCount) {
     bgDrawBounds = { x: drawX, y: drawY, w: drawW, h: drawH };
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    // Kabut & riak air terjun pelangi di kiri atas
     const splashPos = bgNormToScreen(0.218, 0.180);
     const splashPulse = Math.sin(frameCount * 0.14) * 3;
     const mistGrad = ctx.createRadialGradient(
@@ -245,7 +237,6 @@ function drawAnimatedEnvironment(frameCount) {
     ctx.ellipse(splashPos.x, splashPos.y, tw * 0.9 + splashPulse, th * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Kilau arus sungai kiri dan kanan
     const riverPoints = [
       { u: 0.155, v: 0.295 },
       { u: 0.115, v: 0.460 },
@@ -271,7 +262,6 @@ function drawAnimatedEnvironment(frameCount) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  // Tampilkan kotak grid saat memasang atau memindahkan bangunan
   const showGrid = Boolean((game.selectedBuildingType || game.movingBuilding) && !game.raidMode);
   if (showGrid) {
     for (let y = 0; y < GRID_SIZE; y++) {
@@ -508,7 +498,6 @@ function drawBuilding3D(b, frameCount, isTargeted) {
     return;
   }
 
-  // Sorotan lingkaran putih/emas saat bangunan dipilih di desa (seperti Gambar 2)
   const isSelected = !game.raidMode && game.selectedVillageBuilding === b;
   if (isSelected) {
     const pulse = 1 + Math.sin(frameCount * 0.16) * 0.06;
@@ -563,7 +552,6 @@ function drawBuilding3D(b, frameCount, isTargeted) {
 
   ctx.restore();
 
-  // Label nama & level di atas bangunan saat diketuk (gaya CoC)
   if (isSelected) {
     const info = BUILDING_INFO[b.type];
     const title = `${info ? info.name : b.type} (Lv.${b.level || 1})`;
@@ -598,22 +586,22 @@ function drawBuilding3D(b, frameCount, isTargeted) {
 }
 
 // ==========================================
-// BUILDER 3D & PASUKAN SPRITE SHEET
+// BUILDER 3D & PASUKAN UKURAN PROPORSIONAL COC
 // ==========================================
 function drawBuilder3D(b, frameCount) {
   const pos = gridToScreen(b.x, b.y);
-  const scale = isoMetrics.tw / 34;
+  const scale = isoMetrics.tw / 38;
   const isMoving = Math.hypot(b.tx - b.x, b.ty - b.y) > 0.1;
   const isWorking = b.isWorking;
 
-  const stridePhase = frameCount * 0.3;
+  const stridePhase = frameCount * 0.24;
   const legAngle = isMoving ? Math.sin(stridePhase) * 0.75 : 0.05;
-  const bobY = isMoving ? Math.abs(Math.sin(stridePhase)) * -2.8 : (isWorking ? Math.abs(Math.sin(frameCount * 0.42)) * -1.4 : Math.sin(frameCount * 0.08) * 0.5);
-  const hammerSwing = isWorking ? Math.sin(frameCount * 0.42) * 1.35 - 0.3 : (isMoving ? -Math.sin(stridePhase) * 0.4 : 0.1);
+  const bobY = isMoving ? Math.abs(Math.sin(stridePhase)) * -2.4 : (isWorking ? Math.abs(Math.sin(frameCount * 0.36)) * -1.4 : Math.sin(frameCount * 0.08) * 0.4);
+  const hammerSwing = isWorking ? Math.sin(frameCount * 0.36) * 1.35 - 0.3 : (isMoving ? -Math.sin(stridePhase) * 0.4 : 0.1);
 
   ctx.fillStyle = "rgba(15, 36, 8, 0.38)";
   ctx.beginPath();
-  ctx.ellipse(pos.x, pos.y + 2 * scale, 8 * scale, 3.8 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x, pos.y + 2 * scale, 7 * scale, 3.4 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
@@ -705,7 +693,7 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     } else if (isMoving) {
       frames = ARCHER_LPC_ANIMS.run[dirKey] || ARCHER_LPC_ANIMS.run.down;
       if (frames && frames.length > 0) {
-        frameIdx = Math.floor((frameCount * 0.25 + id) % frames.length);
+        frameIdx = Math.floor((frameCount * 0.16 + id) % frames.length);
       }
     } else {
       frames = ARCHER_LPC_ANIMS.idle[dirKey] || ARCHER_LPC_ANIMS.idle.down;
@@ -719,23 +707,23 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
 
       ctx.fillStyle = "rgba(15, 36, 8, 0.36)";
       ctx.beginPath();
-      ctx.ellipse(pos.x, pos.y + 2, isoMetrics.tw * 0.28, isoMetrics.th * 0.28, 0, 0, Math.PI * 2);
+      ctx.ellipse(pos.x, pos.y + 1, isoMetrics.tw * 0.15, isoMetrics.th * 0.15, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       if (hitFlash > 0) ctx.filter = "brightness(1.8)";
-      ctx.drawImage(cellCanvas, pos.x - drawW * 0.5, pos.y - drawH * 0.90, drawW, drawH);
+      ctx.drawImage(cellCanvas, pos.x - drawW * 0.5, pos.y - drawH * 0.88, drawW, drawH);
       ctx.filter = "none";
       ctx.imageSmoothingEnabled = true;
       ctx.restore();
 
       if (hpRatio < 1) {
-        const bw = 22 * scale;
+        const bw = 14 * scale;
         ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.95, bw, 3.5);
+        ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.94, bw, 2.8);
         ctx.fillStyle = "#4fc3f7";
-        ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.95, bw * hpRatio, 3.5);
+        ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.94, bw * hpRatio, 2.8);
       }
       return;
     }
@@ -762,9 +750,9 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
       const progress = 1 - (attackAnim / 18);
       frameIdx = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
     } else if (isMoving) {
-      frameIdx = Math.floor((frameCount * 0.25 + id) % totalFrames);
+      frameIdx = Math.floor((frameCount * 0.16 + id) % totalFrames);
     } else {
-      frameIdx = Math.floor((frameCount * 0.14 + id) % totalFrames);
+      frameIdx = Math.floor((frameCount * 0.09 + id) % totalFrames);
     }
 
     const drawH = isoMetrics.tw * SPRITE_SCALE.barbarian;
@@ -772,7 +760,7 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
 
     ctx.fillStyle = "rgba(15, 36, 8, 0.36)";
     ctx.beginPath();
-    ctx.ellipse(pos.x, pos.y + 2, isoMetrics.tw * 0.32, isoMetrics.th * 0.32, 0, 0, Math.PI * 2);
+    ctx.ellipse(pos.x, pos.y + 1, isoMetrics.tw * 0.17, isoMetrics.th * 0.17, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
@@ -782,7 +770,7 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     ctx.drawImage(
       sheetImg,
       frameIdx * frameW, 0, frameW, frameH,
-      pos.x - drawW * 0.5, pos.y - drawH * 0.74, drawW, drawH
+      pos.x - drawW * 0.5, pos.y - drawH * 0.72, drawW, drawH
     );
 
     ctx.filter = "none";
@@ -790,11 +778,11 @@ function drawHumanSprite(gx, gy, type, facing, dir4, isMoving, attackAnim, attac
     ctx.restore();
 
     if (hpRatio < 1) {
-      const bw = 22 * scale;
+      const bw = 14 * scale;
       ctx.fillStyle = "rgba(0,0,0,0.8)";
-      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.62, bw, 3.5);
+      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.62, bw, 2.8);
       ctx.fillStyle = "#4fc3f7";
-      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.62, bw * hpRatio, 3.5);
+      ctx.fillRect(pos.x - bw / 2, pos.y - drawH * 0.62, bw * hpRatio, 2.8);
     }
   }
 }
@@ -805,14 +793,17 @@ function drawCampTroops(frameCount) {
   if (camps.length === 0) return;
 
   const list = [];
-  for (let i = 0; i < Math.min(game.army.barbarian || 0, 12); i++) list.push("barbarian");
-  for (let i = 0; i < Math.min(game.army.archer || 0, 12); i++) list.push("archer");
+  for (let i = 0; i < Math.min(game.army.barbarian || 0, 18); i++) list.push("barbarian");
+  for (let i = 0; i < Math.min(game.army.archer || 0, 18); i++) list.push("archer");
 
   list.forEach((type, idx) => {
     const camp = camps[idx % camps.length];
-    const ang = (idx * 1.1) + Math.sin(frameCount * 0.02 + idx) * 0.35;
-    const gx = camp.gx + 0.5 + Math.cos(ang) * 0.45;
-    const gy = camp.gy + 0.5 + Math.sin(ang) * 0.45;
+    const slotInCamp = Math.floor(idx / camps.length);
+    const ring = Math.floor(slotInCamp / 6);
+    const radius = 0.34 + ring * 0.17;
+    const ang = (slotInCamp * 1.05) + Math.sin(frameCount * 0.008 + idx) * 0.22;
+    const gx = camp.gx + 0.5 + Math.cos(ang) * radius;
+    const gy = camp.gy + 0.5 + Math.sin(ang) * radius;
     const dir4 = ANIM_DIRS[idx % 4];
     drawHumanSprite(gx, gy, type, Math.cos(ang) >= 0 ? 1 : -1, dir4, false, 0, 1, idx, frameCount, 1);
   });
@@ -840,13 +831,13 @@ function drawProjectiles() {
       ctx.fill();
     } else {
       ctx.save();
-      ctx.translate(scr.x, scr.y - 8);
+      ctx.translate(scr.x, scr.y - 6);
       ctx.rotate(ang);
       ctx.strokeStyle = "#8d6e63";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-8, 0);
-      ctx.lineTo(6, 0);
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(5, 0);
       ctx.stroke();
       ctx.restore();
     }
@@ -875,13 +866,13 @@ export function renderScene(frameCount) {
   sortedBuildings.forEach(b => drawBuilding3D(b, frameCount, targetedBuildings.has(b)));
 
   game.deployRings = game.deployRings.filter(r => {
-    r.radius += 0.04;
+    r.radius += 0.03;
     r.life--;
     const scr = gridToScreen(r.x, r.y);
     ctx.strokeStyle = `rgba(255, 235, 59, ${Math.max(0, r.life / 22)})`;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(scr.x, scr.y, isoMetrics.tw * r.radius, isoMetrics.th * r.radius, 0, 0, Math.PI * 2);
+    ctx.ellipse(scr.x, scr.y, isoMetrics.tw * r.radius * 0.7, isoMetrics.th * r.radius * 0.7, 0, 0, Math.PI * 2);
     ctx.stroke();
     return r.life > 0;
   });
@@ -900,14 +891,14 @@ export function renderScene(frameCount) {
   game.slashEffects = game.slashEffects.filter(s => {
     s.life--;
     const scr = gridToScreen(s.x, s.y);
-    const r = isoMetrics.tw * 0.42;
+    const r = isoMetrics.tw * 0.25;
     const alpha = s.life / 10;
 
     ctx.save();
-    ctx.translate(scr.x, scr.y - isoMetrics.th * 0.5);
+    ctx.translate(scr.x, scr.y - isoMetrics.th * 0.35);
     ctx.scale(s.facing, 1);
     ctx.strokeStyle = `rgba(255, 215, 0, ${alpha})`;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(0, 0, r, -1.0, 0.9);
     ctx.stroke();
@@ -936,7 +927,7 @@ export function renderScene(frameCount) {
     const scr = gridToScreen(pt.x, pt.y);
     ctx.fillStyle = pt.color;
     ctx.beginPath();
-    ctx.arc(scr.x, scr.y - 4, 2.2, 0, Math.PI * 2);
+    ctx.arc(scr.x, scr.y - 4, 2.0, 0, Math.PI * 2);
     ctx.fill();
     return pt.life > 0;
   });
@@ -945,12 +936,12 @@ export function renderScene(frameCount) {
     ft.y -= 0.025;
     ft.life--;
     const scr = gridToScreen(ft.x, ft.y);
-    ctx.font = "bold 12px sans-serif";
+    ctx.font = "bold 11px sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,0.75)";
-    ctx.fillText(ft.text, scr.x + 1, scr.y - 17);
+    ctx.fillText(ft.text, scr.x + 1, scr.y - 14);
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, scr.x, scr.y - 18);
+    ctx.fillText(ft.text, scr.x, scr.y - 15);
     return ft.life > 0;
   });
 
