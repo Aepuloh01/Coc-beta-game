@@ -1,6 +1,14 @@
 import { GRID_SIZE, TOWNHALL_LEVELS, BUILDING_INFO, TROOP_STATS, createInitialBuildings, game } from "./config.js";
 import { SoundFX } from "./audio.js";
-import { TOWNHALL_SPRITES, BUILDING_LEVEL_SPRITES, getReadySprite, getIsoDirection4 } from "./sprites.js";
+import {
+  TOWNHALL_SPRITES,
+  BUILDING_LEVEL_SPRITES,
+  CUSTOM_TROOP_SHEETS,
+  getReadySprite,
+  getStripFrameCount,
+  getIsoDirection4,
+  getIsoDirection8
+} from "./sprites.js";
 import { getMaxCampCapacity, getCurrentArmyCount, updateHUD, saveGame, initFirebase } from "./firebase.js";
 import { canvas, updateIsoMetrics, gridToScreen, screenToGrid, spawnParticles, spawnFloatingText, renderScene } from "./renderer.js";
 
@@ -22,7 +30,7 @@ let gestureState = {
 };
 
 // ==========================================
-// 1. TATA LETAK HUD GAYA CLASH OF CLANS (GAMBAR 1, 2, 3)
+// 1. TATA LETAK HUD GAYA CLASH OF CLANS
 // ==========================================
 (function setupClashOfClansUI() {
   if (document.getElementById("coc-hud-root")) return;
@@ -36,7 +44,6 @@ let gestureState = {
     }
     .coc-interactive { pointer-events: auto; }
 
-    /* KIRI ATAS: Lencana Level XP + Nama Desa + Piala + Klan */
     #coc-top-left {
       position: absolute; top: 10px; left: 10px;
       display: flex; flex-direction: column; gap: 7px;
@@ -66,7 +73,6 @@ let gestureState = {
       box-shadow: 0 3px 7px rgba(0,0,0,0.45);
     }
 
-    /* KANAN ATAS: 4 Bar Sumber Daya Gaya CoC + Tukang */
     #coc-top-right {
       position: absolute; top: 10px; right: 10px;
       display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
@@ -115,7 +121,6 @@ let gestureState = {
       margin-top: 2px;
     }
 
-    /* KIRI BAWAH: Tombol Besar TEMPUR + PASUKAN */
     #coc-bottom-left {
       position: absolute; bottom: 12px; left: 12px;
       display: flex; align-items: flex-end; gap: 8px;
@@ -143,7 +148,6 @@ let gestureState = {
       box-shadow: 0 4px 9px rgba(0,0,0,0.5);
     }
 
-    /* KANAN BAWAH: Panen, Saran Peningkatan, & Tombol Besar BANGUN */
     #coc-bottom-right {
       position: absolute; bottom: 12px; right: 12px;
       display: flex; align-items: flex-end; gap: 8px;
@@ -160,7 +164,6 @@ let gestureState = {
       white-space: nowrap;
     }
 
-    /* TOMBOL AKSI PINGGIR SAAT BANGUNAN DIKETUK (GAMBAR 2) */
     #coc-building-actions {
       position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%);
       display: flex; gap: 8px; align-items: center;
@@ -181,7 +184,6 @@ let gestureState = {
       color: #211400; border-color: #fff;
     }
 
-    /* PANEL SAMPING KANAN: BANGUNAN DAN PENINGKATAN (GAMBAR 2) */
     #coc-right-drawer {
       position: fixed; top: 0; right: 0; bottom: 0;
       width: 315px; max-width: 82vw;
@@ -198,7 +200,6 @@ let gestureState = {
     }
     .coc-drawer-item:active { transform: scale(0.97); }
 
-    /* PANEL KIRI: HALAMAN PERTEMPURAN / CARI LAWAN (GAMBAR 3) */
     #coc-battle-drawer {
       position: fixed; top: 0; left: 0; bottom: 0;
       width: 350px; max-width: 90vw;
@@ -216,7 +217,6 @@ let gestureState = {
       background: #6d4c41; color: #ffd54f; border-bottom: 2px solid #ffd54f;
     }
 
-    /* OVERLAY & MODAL TOKO / BARAK */
     .coc-overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,0.72);
       display: flex; align-items: center; justify-content: center;
@@ -265,7 +265,6 @@ let gestureState = {
   const root = document.createElement("div");
   root.id = "coc-hud-root";
   root.innerHTML = `
-    <!-- KIRI ATAS: LEVEL, NAMA DESA, TROFI, KLAN -->
     <div id="coc-top-left" class="coc-interactive">
       <div class="coc-profile-box" onclick="renameVillage()">
         <div class="coc-xp-shield" id="coc-th-badge">1</div>
@@ -280,7 +279,6 @@ let gestureState = {
       </div>
     </div>
 
-    <!-- KANAN ATAS: 4 BAR SUMBER DAYA GAYA COC + TUKANG -->
     <div id="coc-top-right" class="coc-interactive">
       <div class="coc-res-row">
         <div class="coc-plus-btn" onclick="collectResources()">+</div>
@@ -320,16 +318,13 @@ let gestureState = {
       </div>
     </div>
 
-    <!-- BANNER PENEMPATAN / PEMINDAHAN BANGUNAN -->
     <div id="coc-place-banner" class="coc-interactive hidden">
       <span id="coc-place-label">Ketuk rumput hijau untuk meletakkan bangunan</span>
       <button onclick="cancelBuildPlacement()" style="background:#d32f2f; color:#fff; border:none; border-radius:7px; padding:4px 8px; font-weight:bold; cursor:pointer;">✕ Batal</button>
     </div>
 
-    <!-- TOMBOL AKSI PINGGIR SAAT BANGUNAN DIKETUK (GAMBAR 2) -->
     <div id="coc-building-actions" class="coc-interactive hidden"></div>
 
-    <!-- KIRI BAWAH: TEMPUR & PASUKAN -->
     <div id="coc-bottom-left" class="coc-interactive">
       <button id="coc-btn-raid" class="coc-big-gold-btn" onclick="handleTempurButton()">
         <div style="font-size:9px; letter-spacing:1px; color:#fff59d; margin-bottom:1px;">⭐⭐⭐</div>
@@ -346,7 +341,6 @@ let gestureState = {
       </button>
     </div>
 
-    <!-- KANAN BAWAH: PANEN, PENINGKATAN, & BANGUN -->
     <div id="coc-bottom-right" class="coc-interactive">
       <button class="coc-sub-sq-btn" onclick="collectResources()" title="Panen Sumber Daya">
         <span style="font-size:20px;">💰</span>
@@ -366,9 +360,6 @@ let gestureState = {
   `;
   document.body.appendChild(root);
 
-  // ==========================================
-  // DRAWER KANAN: BANGUNAN DAN PENINGKATAN (GAMBAR 2)
-  // ==========================================
   const rightDrawer = document.createElement("div");
   rightDrawer.id = "coc-right-drawer";
   rightDrawer.className = "coc-interactive hidden";
@@ -385,9 +376,6 @@ let gestureState = {
   `;
   document.body.appendChild(rightDrawer);
 
-  // ==========================================
-  // DRAWER KIRI: HALAMAN PERTEMPURAN / CARI LAWAN (GAMBAR 3)
-  // ==========================================
   const battleDrawer = document.createElement("div");
   battleDrawer.id = "coc-battle-drawer";
   battleDrawer.className = "coc-interactive hidden";
@@ -401,7 +389,6 @@ let gestureState = {
 
     <div class="coc-win-body" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
       <div style="display:grid; grid-template-columns:1.35fr 0.85fr; gap:8px; flex:1;">
-        <!-- Kartu Pertempuran Utama -->
         <div style="
           background: linear-gradient(180deg, #1e88e5 0%, #2e7d32 68%, #1b5e20 100%);
           border: 2.5px solid #ffd54f; border-radius: 14px;
@@ -429,7 +416,6 @@ let gestureState = {
           </div>
         </div>
 
-        <!-- Kartu Mode Peringkat -->
         <div style="
           background: linear-gradient(180deg, #455a64, #263238);
           border: 2px solid #78909c; border-radius: 14px;
@@ -444,7 +430,6 @@ let gestureState = {
         </div>
       </div>
 
-      <!-- Bar Bawah Halaman Pertempuran: Edit Tentara & Bonus Bintang -->
       <div style="
         background:#2b1b17; border:2px solid #8d6e63; border-radius:12px;
         padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -465,9 +450,6 @@ let gestureState = {
   `;
   document.body.appendChild(battleDrawer);
 
-  // ==========================================
-  // MODAL TOKO BANGUNAN OTOMATIS
-  // ==========================================
   const shopModal = document.createElement("div");
   shopModal.id = "coc-shop-modal";
   shopModal.className = "coc-overlay hidden";
@@ -493,9 +475,6 @@ let gestureState = {
   `;
   document.body.appendChild(shopModal);
 
-  // ==========================================
-  // MODAL BARAK — KOMPOSISI PASUKAN GAYA COC
-  // ==========================================
   const oldBarracks = document.getElementById("barracks-modal");
   if (oldBarracks) oldBarracks.remove();
 
@@ -524,7 +503,7 @@ let gestureState = {
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="coc-card" onclick="trainTroop('barbarian')">
             <div style="font-weight:900; font-size:13px; color:#ffd54f;">⚔️ BARBARIAN</div>
-            <canvas id="prev-troop-barb" width="68" height="68" style="margin:4px 0;"></canvas>
+            <canvas id="prev-troop-barb" width="76" height="76" style="margin:4px 0;"></canvas>
             <div style="font-size:11px; color:#d7ccc8;">HP 130 • Serangan Dekat</div>
             <div style="margin-top:6px; background:#6a1b9a; border:1px solid #ea80fc; border-radius:8px; padding:4px 12px; font-weight:900; font-size:12px;">
               + Latih (20 💧)
@@ -533,7 +512,7 @@ let gestureState = {
 
           <div class="coc-card" onclick="trainTroop('archer')">
             <div style="font-weight:900; font-size:13px; color:#ff80ab;">🏹 ARCHER</div>
-            <canvas id="prev-troop-arch" width="68" height="68" style="margin:4px 0;"></canvas>
+            <canvas id="prev-troop-arch" width="76" height="76" style="margin:4px 0;"></canvas>
             <div style="font-size:11px; color:#d7ccc8;">HP 75 • Serangan Jauh</div>
             <div style="margin-top:6px; background:#6a1b9a; border:1px solid #ea80fc; border-radius:8px; padding:4px 12px; font-weight:900; font-size:12px;">
               + Latih (25 💧)
@@ -547,7 +526,7 @@ let gestureState = {
 })();
 
 // ==========================================
-// 2. AKSI BANGUNAN SAAT DIKETUK DI PETA (GAMBAR 2)
+// 2. AKSI BANGUNAN SAAT DIKETUK DI PETA
 // ==========================================
 function selectBuildingOnMap(b) {
   game.selectedVillageBuilding = b;
@@ -559,7 +538,6 @@ function selectBuildingOnMap(b) {
     return;
   }
 
-  const info = BUILDING_INFO[b.type] || { name: b.type };
   let buttonsHtml = `
     <button class="coc-act-pill" onclick="showSelectedBuildingInfo()">
       <span style="font-size:16px;">ℹ️</span>
@@ -621,7 +599,6 @@ window.deselectBuildingOnMap = function () {
 window.showSelectedBuildingInfo = function () {
   const b = game.selectedVillageBuilding;
   if (!b) return;
-  const info = BUILDING_INFO[b.type] || { name: b.type };
   spawnFloatingText(b.gx + 0.5, b.gy + 0.3, `❤️ HP ${b.hp}/${b.maxHp}`, "#90ee90");
 };
 
@@ -647,7 +624,7 @@ window.renameVillage = function () {
 };
 
 // ==========================================
-// 3. PANEL SAMPING KANAN: BANGUNAN DAN PENINGKATAN (GAMBAR 2)
+// 3. PANEL SAMPING KANAN: BANGUNAN DAN PENINGKATAN
 // ==========================================
 window.openUpgradeDrawer = function () {
   SoundFX.init();
@@ -670,7 +647,6 @@ function renderUpgradeDrawer() {
 
   let html = `<div style="font-size:11px; font-weight:900; color:#ffd54f; margin-bottom:6px; text-transform:uppercase;">Saran Peningkatan</div>`;
 
-  // Item 1: Town Hall Upgrade
   if (thLvl < 8) {
     html += `
       <div class="coc-drawer-item" onclick="closeUpgradeDrawer(); openTownHall();">
@@ -683,7 +659,6 @@ function renderUpgradeDrawer() {
     `;
   }
 
-  // Bangunan baru yang masih belum dibangun pada level TH saat ini
   Object.keys(BUILDING_INFO).forEach(type => {
     if (type === "town_hall" || type === "wall") return;
     const info = BUILDING_INFO[type];
@@ -742,7 +717,7 @@ window.focusBuildingOnMap = function (idx) {
 };
 
 // ==========================================
-// 4. HALAMAN PERTEMPURAN / CARI LAWAN (GAMBAR 3)
+// 4. HALAMAN PERTEMPURAN / CARI LAWAN
 // ==========================================
 window.handleTempurButton = function () {
   if (game.raidMode) {
@@ -779,7 +754,7 @@ window.startMatchmakingRaid = function () {
 };
 
 // ==========================================
-// 5. TOKO BANGUNAN OTOMATIS & BARAK KOMPOSISI
+// 5. TOKO BANGUNAN & BARAK KOMPOSISI
 // ==========================================
 let currentShopFilter = "all";
 
@@ -918,13 +893,28 @@ function renderBarracksComposition() {
   const barbPrev = document.getElementById("prev-troop-barb");
   if (barbPrev) {
     const bctx = barbPrev.getContext("2d");
-    bctx.clearRect(0, 0, 68, 68);
-    const img = getReadySprite("barbarian", "idle", "down");
-    if (img) {
-      const totalFrames = (img.naturalWidth === 768 && img.naturalHeight === 80) ? 8 : Math.max(1, Math.round(img.naturalWidth / img.naturalHeight));
-      const fw = img.naturalWidth / totalFrames;
-      bctx.imageSmoothingEnabled = false;
-      bctx.drawImage(img, 0, 0, fw, img.naturalHeight, 6, 4, 56, 56);
+    bctx.clearRect(0, 0, 76, 76);
+    const barbSheet = CUSTOM_TROOP_SHEETS.barbarian;
+    const previewCell = barbSheet
+      ? (barbSheet.idle.S || barbSheet.idle.SE || (barbSheet.idleList && barbSheet.idleList[0]))
+      : null;
+    if (previewCell) {
+      bctx.drawImage(previewCell, 2, 2, 72, 72);
+    } else {
+      const img = getReadySprite("barbarian", "idle", "down");
+      if (img) {
+        const fw = img.naturalWidth / getStripFrameCount(img);
+        bctx.drawImage(img, 0, 0, fw, img.naturalHeight, 8, 6, 60, 60);
+      }
+    }
+  }
+
+  const archPrev = document.getElementById("prev-troop-arch");
+  if (archPrev) {
+    const actx = archPrev.getContext("2d");
+    actx.clearRect(0, 0, 76, 76);
+    if (CUSTOM_TROOP_SHEETS.archer && CUSTOM_TROOP_SHEETS.archer.idle[0]) {
+      actx.drawImage(CUSTOM_TROOP_SHEETS.archer.idle[0], 2, 2, 72, 72);
     }
   }
 
@@ -1301,6 +1291,7 @@ window.toggleRaidMode = function () {
       b.shake = 0;
       b.destroyed = false;
       b.buildProgress = 1;
+      b.fireCooldown = 0;
     });
     saveGame();
   }
@@ -1323,7 +1314,7 @@ window.resetVillage = function () {
 };
 
 // ==========================================
-// 8. SIMULASI PERTARUNGAN & BUILDER
+// 8. SIMULASI PERTARUNGAN & SINKRONISASI 8 ARAH
 // ==========================================
 function spawnBattleTroop(type, gx, gy) {
   const cx = Math.max(0.3, Math.min(GRID_SIZE - 0.3, gx));
@@ -1333,11 +1324,34 @@ function spawnBattleTroop(type, gx, gy) {
   SoundFX.play("deploy");
 
   const st = TROOP_STATS[type];
+  const speedVar = 0.94 + Math.random() * 0.12;
+  const deathMax = type === "archer" ? 58 : 48;
+
   game.troops.push({
-    id: troopIdCounter++, type, x: cx, y: cy,
-    hp: st.hp, maxHp: st.hp, speed: st.speed, range: st.range, damage: st.damage,
-    cooldown: 0, attackAnim: 0, attackCombo: 1, hitFlash: 0,
-    facing: 1, dir: "down", targetRef: null, pendingShot: null
+    id: troopIdCounter++,
+    type,
+    x: cx,
+    y: cy,
+    hp: st.hp,
+    maxHp: st.hp,
+    speed: st.speed * speedVar,
+    range: st.range,
+    damage: st.damage,
+    cooldown: 0,
+    attackAnim: 0,
+    attackMax: type === "archer" ? 36 : 32,
+    currentAttackAnim: "attack1",
+    hitFlash: 0,
+    deathTimer: 0,
+    deathMax,
+    deathStarted: false,
+    facing: 1,
+    dir: "down",
+    dir8: "S",
+    aimTilt: 0,
+    targetRef: null,
+    pendingHit: null,
+    pendingShot: null
   });
 }
 
@@ -1358,7 +1372,7 @@ function applyDamageToBuilding(b, dmg, hitColor) {
   }
 }
 
-function updateSimulation(frameCount) {
+function updateSimulation(frameCount, dtScale = 1) {
   updateIsoMetrics();
 
   if (!game.raidMode) {
@@ -1378,10 +1392,13 @@ function updateSimulation(frameCount) {
 
   game.buildings.forEach(b => {
     const def = defenseTypes[b.type];
+    if (b.fireCooldown > 0) b.fireCooldown = Math.max(0, b.fireCooldown - dtScale);
+
     if (b.hp > 0 && def && game.raidMode && game.troops.length > 0) {
       let nearest = null;
       let bestDist = def.range;
       game.troops.forEach(t => {
+        if (t.hp <= 0) return;
         const d = Math.hypot(t.x - (b.gx + 0.5), t.y - (b.gy + 0.5));
         if (d < bestDist) { bestDist = d; nearest = t; }
       });
@@ -1391,7 +1408,8 @@ function updateSimulation(frameCount) {
         const tPos = gridToScreen(nearest.x, nearest.y);
         b.angle = Math.atan2(tPos.y - cPos.y, tPos.x - cPos.x);
 
-        if (frameCount % def.rate === 0) {
+        if ((b.fireCooldown || 0) <= 0) {
+          b.fireCooldown = def.rate;
           b.recoil = 6;
           SoundFX.play(def.fx);
           spawnParticles(b.gx + 0.5, b.gy + 0.5, "#ffab40", 5);
@@ -1421,15 +1439,16 @@ function updateSimulation(frameCount) {
 
       if (dist > 0.18) {
         bld.isWorking = false;
-        bld.x += (dx / dist) * 0.045;
-        bld.y += (dy / dist) * 0.045;
+        const step = Math.min(dist, 0.045 * dtScale);
+        bld.x += (dx / dist) * step;
+        bld.y += (dy / dist) * step;
         const p1 = gridToScreen(bld.x, bld.y);
         const p2 = gridToScreen(bld.tx, bld.ty);
-        bld.facing = (p2.x - p1.x) >= 0 ? 1 : -1;
+        if (Math.abs(p2.x - p1.x) > 0.5) bld.facing = (p2.x - p1.x) >= 0 ? 1 : -1;
       } else {
         bld.isWorking = true;
         bld.facing = -1;
-        underConstruction.buildProgress = Math.min(1, underConstruction.buildProgress + 0.006);
+        underConstruction.buildProgress = Math.min(1, underConstruction.buildProgress + 0.006 * dtScale);
 
         if (frameCount % 16 === 0) spawnParticles(underConstruction.gx + 0.5, underConstruction.gy + 0.5, "#ffd54f", 4);
         if (frameCount % 34 === 0) SoundFX.play("build");
@@ -1446,42 +1465,66 @@ function updateSimulation(frameCount) {
       const dy = bld.ty - bld.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 0.1) {
-        bld.x += (dx / dist) * 0.022;
-        bld.y += (dy / dist) * 0.022;
+        const step = Math.min(dist, 0.022 * dtScale);
+        bld.x += (dx / dist) * step;
+        bld.y += (dy / dist) * step;
         const p1 = gridToScreen(bld.x, bld.y);
         const p2 = gridToScreen(bld.tx, bld.ty);
-        bld.facing = (p2.x - p1.x) >= 0 ? 1 : -1;
+        if (Math.abs(p2.x - p1.x) > 0.5) bld.facing = (p2.x - p1.x) >= 0 ? 1 : -1;
         bld.dir = getIsoDirection4(p2.x - p1.x, p2.y - p1.y);
-      } else if (frameCount % 140 === 0) {
-        bld.tx = 5 + Math.random() * 6;
-        bld.ty = 5 + Math.random() * 6;
+      } else {
+        bld.idleTimer = (bld.idleTimer === undefined ? 120 : bld.idleTimer) - dtScale;
+        if (bld.idleTimer <= 0) {
+          bld.tx = 5 + Math.random() * 6;
+          bld.ty = 5 + Math.random() * 6;
+          bld.idleTimer = 140 + Math.random() * 90;
+        }
       }
     }
   }
 
   game.troops.forEach(t => {
-    if (t.hp <= 0) {
+    if (t.hp <= 0 && !t.deathStarted) {
+      t.deathStarted = true;
+      t.attackAnim = 0;
+      t.pendingHit = null;
+      t.pendingShot = null;
+      t.deathMax = t.type === "archer" ? 58 : 48;
+      t.deathTimer = t.deathMax;
       SoundFX.play("troop_die");
-      spawnParticles(t.x, t.y, "#e0e0e0", 12);
-      spawnFloatingText(t.x, t.y, "💀", "#ffffff");
-      const scr = gridToScreen(t.x, t.y);
-      game.smokePuffs.push({ x: scr.x, y: scr.y - 8, r: 5, life: 40 });
+      spawnParticles(t.x, t.y, "#e040fb", 10);
+    }
+    if (t.deathTimer > 0) {
+      t.deathTimer = Math.max(0, t.deathTimer - dtScale);
     }
   });
-  game.troops = game.troops.filter(t => t.hp > 0);
+  game.troops = game.troops.filter(t => t.hp > 0 || t.deathTimer > 0);
   game.troops.sort((a, b) => (a.x + a.y) - (b.x + b.y));
 
   game.troops.forEach(t => {
-    if (t.cooldown > 0) t.cooldown--;
+    if (t.hp <= 0) return;
+    if (t.cooldown > 0) t.cooldown = Math.max(0, t.cooldown - dtScale);
+    if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dtScale);
+
     if (t.attackAnim > 0) {
-      t.attackAnim--;
-      if (t.type === "archer" && t.attackAnim === 8 && t.pendingShot) {
-        SoundFX.play("arrow");
-        game.projectiles.push(t.pendingShot);
+      t.attackAnim = Math.max(0, t.attackAnim - dtScale);
+
+      if (t.type === "barbarian" && t.pendingHit && t.attackAnim <= 14) {
+        if (t.pendingHit.target && t.pendingHit.target.hp > 0) {
+          SoundFX.play("sword");
+          applyDamageToBuilding(t.pendingHit.target, t.pendingHit.damage, "#ffeb3b");
+        }
+        t.pendingHit = null;
+      }
+
+      if (t.type === "archer" && t.pendingShot && t.attackAnim <= 20) {
+        if (t.pendingShot.targetBuilding && t.pendingShot.targetBuilding.hp > 0) {
+          SoundFX.play("arrow");
+          game.projectiles.push(t.pendingShot);
+        }
         t.pendingShot = null;
       }
     }
-    if (t.hitFlash > 0) t.hitFlash--;
 
     let target = null;
     let minDist = Infinity;
@@ -1500,33 +1543,39 @@ function updateSimulation(frameCount) {
       const sdx = p2.x - p1.x;
       const sdy = p2.y - p1.y;
 
-      if (Math.hypot(sdx, sdy) > 0.5) {
-        t.facing = sdx >= 0 ? 1 : -1;
+      if (Math.hypot(sdx, sdy) > 2.0) {
+        if (Math.abs(sdx) > 1.5) t.facing = sdx >= 0 ? 1 : -1;
         t.dir = getIsoDirection4(sdx, sdy);
+        t.dir8 = getIsoDirection8(sdx, sdy);
       }
+      t.aimTilt = Math.max(-0.35, Math.min(0.35, Math.atan2(sdy, Math.max(12, Math.abs(sdx)))));
 
-      if (minDist > t.range) {
-        t.x += (dx / minDist) * t.speed;
-        t.y += (dy / minDist) * t.speed;
-      } else if (t.cooldown <= 0) {
-        t.cooldown = 38;
-        t.attackAnim = t.type === "archer" ? 26 : 18;
-        t.attackCombo = t.attackCombo === 1 ? 2 : 1;
+      // Hanya bergerak jika sedang TIDAK mengayunkan serangan
+      if (minDist > t.range && t.attackAnim <= 0) {
+        const moveStep = Math.min(minDist - t.range * 0.96, t.speed * dtScale);
+        if (moveStep > 0) {
+          t.x += (dx / minDist) * moveStep;
+          t.y += (dy / minDist) * moveStep;
+        }
+      } else if (minDist <= t.range && t.cooldown <= 0 && t.attackAnim <= 0) {
+        const atkFrames = t.type === "archer" ? 36 : 32;
+        t.cooldown = atkFrames + 4;
+        t.attackAnim = atkFrames;
+        t.attackMax = atkFrames;
+        t.currentAttackAnim = (t.type === "barbarian" && Math.random() < 0.35) ? "attack2" : "attack1";
 
         if (t.type === "barbarian") {
-          SoundFX.play("sword");
-          applyDamageToBuilding(target, t.damage, "#ffeb3b");
-          game.slashEffects.push({
-            x: (t.x + target.gx + 0.5) / 2,
-            y: (t.y + target.gy + 0.5) / 2,
-            facing: t.facing,
-            life: 10
-          });
+          t.pendingHit = { target, damage: t.damage };
         } else {
           t.pendingShot = {
-            type: "arrow", x: t.x, y: t.y,
-            tx: target.gx + 0.5, ty: target.gy + 0.5,
-            targetBuilding: target, speed: 0.24, damage: t.damage
+            type: "arrow",
+            x: t.x + t.facing * 0.16,
+            y: t.y - 0.06,
+            tx: target.gx + 0.5,
+            ty: target.gy + 0.5,
+            targetBuilding: target,
+            speed: 0.24,
+            damage: t.damage
           };
         }
       }
@@ -1537,7 +1586,9 @@ function updateSimulation(frameCount) {
     const dx = p.tx - p.x;
     const dy = p.ty - p.y;
     const dist = Math.hypot(dx, dy);
-    if (dist <= p.speed) {
+    const pStep = p.speed * dtScale;
+
+    if (dist <= pStep) {
       if (p.targetTroop && p.targetTroop.hp > 0) {
         p.targetTroop.hp -= p.damage;
         p.targetTroop.hitFlash = 6;
@@ -1551,8 +1602,8 @@ function updateSimulation(frameCount) {
       }
       return false;
     }
-    p.x += (dx / dist) * p.speed;
-    p.y += (dy / dist) * p.speed;
+    p.x += (dx / dist) * pStep;
+    p.y += (dy / dist) * pStep;
     return true;
   });
 }
@@ -1675,7 +1726,6 @@ function handlePointerEnd(e) {
     return;
   }
 
-  // Mode memindahkan bangunan yang dipilih
   if (game.movingBuilding) {
     const occupied = game.buildings.some(b => b !== game.movingBuilding && b.gx === gx && b.gy === gy);
     if (!occupied) {
@@ -1690,7 +1740,6 @@ function handlePointerEnd(e) {
     return;
   }
 
-  // Ketuk bangunan di desa untuk seleksi & tampilkan tombol aksi di pinggir layar
   if (!game.selectedBuildingType) {
     const tapped = game.buildings.find(b => b.gx === gx && b.gy === gy);
     if (tapped) {
@@ -1703,7 +1752,6 @@ function handlePointerEnd(e) {
     return;
   }
 
-  // Pasang bangunan baru dari Toko
   const occupied = game.buildings.some(b => b.gx === gx && b.gy === gy);
   const info = BUILDING_INFO[game.selectedBuildingType];
   const th = game.buildings.find(b => b.type === "town_hall");
@@ -1719,6 +1767,7 @@ function handlePointerEnd(e) {
       hp: scaledHp,
       maxHp: scaledHp,
       angle: 0, hitFlash: 0, shake: 0, recoil: 0, destroyed: false,
+      fireCooldown: 0,
       buildProgress: 0.05
     };
     game.buildings.push(newB);
@@ -1744,9 +1793,16 @@ canvas.addEventListener("pointercancel", handlePointerEnd);
 // 10. MULAI GAME
 // ==========================================
 let frameCount = 0;
-function loop() {
+let lastLoopTime = 0;
+
+function loop(now) {
+  const tNow = now || performance.now();
+  const dtSec = lastLoopTime > 0 ? Math.min(0.05, Math.max(0.001, (tNow - lastLoopTime) / 1000)) : 1 / 60;
+  lastLoopTime = tNow;
+  const dtScale = dtSec * 60;
+
   frameCount++;
-  updateSimulation(frameCount);
+  updateSimulation(frameCount, dtScale);
   renderScene(frameCount);
   requestAnimationFrame(loop);
 }
@@ -1754,4 +1810,4 @@ function loop() {
 updateIsoMetrics();
 updateHUD();
 initFirebase();
-loop();
+requestAnimationFrame(loop);

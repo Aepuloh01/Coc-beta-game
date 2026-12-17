@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Splitter Sprite Sheet v2.1 — 8×4 Multi-Arah & ZIP</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      background: #161210;
+      color: #f5efe6;
+      padding: 10px;
+      margin: 0;
+      text-align: center;
+    }
+    h2 { color: #ffd54f; margin: 4px 0; font-size: 18px; }
+    p.sub { font-size: 12px; color: #d7ccc8; margin: 2px 0 10px; line-height: 1.4; }
+    .panel, .slot-card {
+      background: #261e19;
+      border: 2px solid #795548;
+      border-radius: 12px;
+      padding: 11px;
+      margin: 10px auto;
+      max-width: 780px;
+      text-align: left;
+    }
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      background: #1a1411;
+      color: #d7ccc8;
+      border: 2px solid #5d4037;
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .mode-btn.active {
+      background: linear-gradient(180deg, #6d4c41, #4e342e);
+      color: #ffd54f;
+      border-color: #ffca28;
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 9px;
+      justify-content: center;
+    }
+    .preset-btn {
+      background: #33261f;
+      color: #ffe082;
+      border: 1px solid #a1887f;
+      border-radius: 99px;
+      padding: 5px 10px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .hero-upload {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #332720, #231b16);
+      border: 2px dashed #ffb74d;
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+    .hero-btn {
+      background: linear-gradient(180deg, #ffca28, #ef6c00);
+      color: #211200;
+      border: 2px solid #fff8e1;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      display: inline-block;
+    }
+    #sheetFile { display: none; }
+    .multi-bar {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: #1b1411;
+      border: 1px solid #ffb74d;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 11px;
+      width: 100%;
+    }
+    .multi-bar.show { display: flex; }
+    .multi-bar select {
+      background: #120e0c;
+      color: #ffd54f;
+      border: 1px solid #ffca28;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    .ctrl {
+      background: #1d1714;
+      border: 1px solid #5d4037;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .ctrl label {
+      display: block;
+      color: #ffe082;
+      font-weight: bold;
+      margin-bottom: 3px;
+      font-size: 11px;
+    }
+    .ctrl input[type="text"], .ctrl select, .ctrl input[type="range"] { width: 100%; }
+    .ctrl input[type="text"], .ctrl select {
+      background: #130f0d;
+      color: #fff;
+      border: 1px solid #8d6e63;
+      border-radius: 5px;
+      padding: 5px 6px;
+      font-size: 12px;
+    }
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      margin-top: 9px;
+      font-size: 11px;
+      color: #efe5d8;
+    }
+    .check-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    details.adv {
+      margin-top: 9px;
+      background: #1c1613;
+      border: 1px solid #5d4037;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 11px;
+    }
+    details.adv summary { cursor: pointer; color: #ffcc80; font-weight: bold; }
+    button {
+      background: linear-gradient(180deg, #ffca28, #f57f17);
+      border: 2px solid #fff8e1;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-weight: bold;
+      font-size: 12px;
+      color: #211400;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.zip-btn {
+      background: linear-gradient(180deg, #66bb6a, #2e7d32);
+      color: #fff;
+      border-color: #c8e6c9;
+      font-size: 14px;
+      padding: 10px 18px;
+    }
+    button.sec {
+      background: linear-gradient(180deg, #6d4c41, #4e342e);
+      color: #fff8e1;
+      border-color: #a1887f;
+    }
+    button.danger {
+      background: #8e2424;
+      color: #fff;
+      border-color: #ef9a9a;
+      font-size: 10px;
+      padding: 3px 7px;
+    }
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .status-box {
+      font-size: 11px;
+      color: #c8e6c9;
+      background: rgba(46, 125, 50, 0.22);
+      border: 1px solid #4caf50;
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-top: 8px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .status-box.warn {
+      color: #ffe0b2;
+      background: rgba(230, 81, 0, 0.22);
+      border-color: #ff9800;
+    }
+    .zip-tree {
+      display: none;
+      margin-top: 8px;
+      background: #14100d;
+      border: 1px solid #5d4037;
+      border-radius: 8px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 10px;
+      color: #c5e1a5;
+      max-height: 150px;
+      overflow-y: auto;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    #detectWrap { display: none; margin-top: 10px; }
+    #detectCanvas {
+      width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid #a1887f;
+      background: repeating-conic-gradient(#353535 0% 25%, #222 0% 50%) 50% / 14px 14px;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 10px;
+      justify-content: center;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 4px; }
+    .leg-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    .slot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .slot-title { font-size: 14px; font-weight: bold; color: #ffd54f; }
+    .badge {
+      font-size: 10px;
+      background: #3e2723;
+      border: 1px solid #a1887f;
+      padding: 2px 7px;
+      border-radius: 99px;
+      color: #ffe082;
+    }
+    .badge.ok { background: #1b5e20; border-color: #81c784; color: #e8f5e9; }
+    .badge.multi { background: #01579b; border-color: #4fc3f7; color: #e1f5fe; }
+
+    .slot-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    .slot-tools select {
+      background: #130f0d;
+      color: #ffe082;
+      border: 1px solid #8d6e63;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+    .thumb-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 8px;
+    }
+    .thumb {
+      flex: 0 0 auto;
+      width: 64px;
+      background: #1a1411;
+      border: 1px solid #6d4c41;
+      border-radius: 7px;
+      padding: 3px;
+      text-align: center;
+      font-size: 10px;
+      color: #ffe082;
+    }
+    .thumb canvas {
+      width: 56px;
+      height: 56px;
+      display: block;
+      margin: 0 auto 2px;
+      border-radius: 4px;
+      background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 10px 10px;
+    }
+    .thumb-row-ctrl {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2px;
+    }
+    .mini-btn {
+      padding: 1px 5px;
+      font-size: 9px;
+      border-radius: 4px;
+      border-width: 1px;
+      background: #1565c0;
+      color: #fff;
+      border-color: #90caf9;
+    }
+    .mini-btn.del { background: #8e2424; border-color: #ef9a9a; }
+
+    .anim-main {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: #1c1613;
+      border: 1px solid #5d4037;
+      border-radius: 9px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .big-anim {
+      width: 82px;
+      height: 82px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      border: 2px solid #ffb74d;
+      background: repeating-conic-gradient(#3d3d3d 0% 25%, #252525 0% 50%) 50% / 12px 12px;
+    }
+    .anim-info { font-size: 11px; color: #e6dccf; line-height: 1.45; min-width: 0; flex: 1; }
+    .anim-info strong { color: #ffd54f; display: block; font-size: 12px; }
+
+    .dir-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    @media (max-width: 480px) {
+      .dir-grid { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+    }
+    .dir-card {
+      background: #1d1714;
+      border: 1px solid #6d4c41;
+      border-radius: 8px;
+      padding: 6px;
+      font-size: 10px;
+    }
+    .dir-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .dir-name {
+      font-family: monospace;
+      color: #ffe082;
+      font-size: 10px;
+      word-break: break-all;
+    }
+    .dir-pick {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .dir-pick select {
+      background: #120e0c;
+      color: #fff;
+      border: 1px solid #8d6e63;
+      border-radius: 4px;
+      font-size: 10px;
+      padding: 2px 4px;
+      flex: 1;
+    }
+    .dir-pick label {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      color: #b3e5fc;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .dir-anim-row { display: flex; align-items: center; gap: 6px; }
+    .dir-anim-cv {
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+      border-radius: 5px;
+      border: 1px solid #a1887f;
+      background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 10px 10px;
+    }
+    .dir-strip-cv {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      object-fit: contain;
+      border-radius: 4px;
+      background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 10px 10px;
+    }
+    .small-upload {
+      margin-top: 7px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .small-upload label {
+      font-size: 10px;
+      color: #ffcc80;
+      background: #3e2723;
+      border: 1px solid #8d6e63;
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .small-upload input { display: none; }
+  </style>
+</head>
+<body>
+  <h2>🎯 Auto Splitter Sprite Sheet v2.1 (8×4)</h2>
+  <p class="sub">
+    Default <b>8 frame × 4 baris</b> (persis standar strip anime). Bisa upload <b>1 gambar 8×4 lengkap</b> atau <b>sheet 4-arah (down/right/left/up)</b> → unduh 1 <b>.ZIP</b>.
+  </p>
+
+  <div class="panel">
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" id="modeFullBtn">
+        📋 1 Gambar 8×4 Lengkap<br><span style="font-weight:normal;font-size:10px;">Baris: Idle • Run • Attack • Die</span>
+      </button>
+      <button type="button" class="mode-btn" id="modeMultiBtn">
+        🧭 Multi-Arah 8×4 (4 Baris)<br><span style="font-weight:normal;font-size:10px;">Baris: Down • Right • Left • Up</span>
+      </button>
+    </div>
+
+    <div class="preset-row">
+      <button type="button" class="preset-btn" id="presetClean8">⚡ Preset 8×4 Hitam Polos (Rekomendasi)</button>
+      <button type="button" class="preset-btn" id="presetClean7">🧩 Preset 7×4 Lama</button>
+      <button type="button" class="preset-btn" id="presetLabel8">🏷️ Preset 8×4 Berlabel</button>
+      <button type="button" class="preset-btn" id="presetClearAll">🗑️ Reset Semua Slot</button>
+    </div>
+
+    <div class="hero-upload">
+      <div class="multi-bar" id="multiBar">
+        <span>Target Kategori Sheet 4-Arah:</span>
+        <select id="multiTargetCat">
+          <option value="run" selected>🏃 run (Lari)</option>
+          <option value="idle">🧍 idle (Diam)</option>
+          <option value="attack1">⚔️ attack1 (Serang)</option>
+          <option value="attack2">💥 attack2 (Serang 2)</option>
+          <option value="die">💀 die (Mati)</option>
+        </select>
+      </div>
+      <label class="hero-btn" for="sheetFile" id="uploadLabel">📤 Upload Sprite Sheet 8×4 Lengkap</label>
+      <input type="file" id="sheetFile" accept="image/*" />
+      <div style="font-size:11px; color:#d7ccc8;" id="uploadHint">
+        Membagi otomatis ke folder <b>idle/</b>, <b>run/</b>, <b>attack1/</b>, <b>attack2/</b>, & <b>die/</b> — ke-8 frame asli langsung dipertahankan!
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <label>Nama Folder Pasukan</label>
+        <input type="text" id="troopName" value="archer" placeholder="archer / barbarian / giant" />
+      </div>
+      <div class="ctrl">
+        <label>Resolusi per Frame PNG</label>
+        <select id="hdRes">
+          <option value="128">Ringan (128×128)</option>
+          <option value="160" selected>HD Ringan (160×160)</option>
+          <option value="192">HD Tajam (192×192)</option>
+          <option value="256">Ultra HD (256×256)</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label>Mode Animasi Output (Global)</label>
+        <select id="animMode">
+          <option value="sequence" selected>✅ Semua Frame Asli (Full 8f, Mulus!)</option>
+          <option value="hybrid">✨ Frame Asli + Pantulan Lari Halus</option>
+          <option value="single">🎭 1 Pose Pilihan + Gerak Prosedural</option>
+        </select>
+      </div>
+      <div class="ctrl">
+        <label>Kecepatan Pratinjau: <span id="fpsVal">10</span> FPS</label>
+        <input type="range" id="fpsRange" min="3" max="18" value="10" />
+      </div>
+      <div class="ctrl" style="grid-column: 1 / -1;">
+        <label>Toleransi Hapus BG: <span id="tolVal">18</span> (pakai 15–22 untuk latar hitam #000000 agar sepatu gelap tetap utuh)</label>
+        <input type="range" id="bgTol" min="8" max="75" value="18" />
+      </div>
+    </div>
+
+    <div class="check-row">
+      <label><input type="checkbox" id="lockScale" checked /> Kunci skala & posisi kaki antar baris</label>
+      <label><input type="checkbox" id="autoMirrorLeft" checked /> Cermin <code>left</code> otomatis dari <code>right</code></label>
+      <label><input type="checkbox" id="includeAttack2" checked /> Sertakan <code>attack2/</code></label>
+      <label><input type="checkbox" id="includeDie" checked /> Sertakan <code>die/</code></label>
+      <label><input type="checkbox" id="dieAllDirs" checked /> Simpan <code>die</code> ke 4 arah (cocok game)</label>
+      <label><input type="checkbox" id="tintUp" /> Gelapkan tipis arah <code>up</code> (khusus 1-arah)</label>
+      <label><input type="checkbox" id="cleanHoles" checked /> Bersihkan sela tertutup (lengan/busur)</label>
+      <label><input type="checkbox" id="removeLabels" /> Hapus teks label otomatis</label>
+      <label><input type="checkbox" id="smoothHD" checked /> Haluskan HD</label>
+    </div>
+
+    <details class="adv">
+      <summary>⚙️ Pengaturan Grid & Deteksi Baris</summary>
+      <div class="controls" style="margin-top:8px;">
+        <div class="ctrl">
+          <label>Mode Pemotongan</label>
+          <select id="detectMode">
+            <option value="grid_fixed" selected>Grid Presisi Sama Rata (Rekomendasi 8×4)</option>
+            <option value="auto">Deteksi Cerdas Otomatis (Sheet Berlabel)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Jumlah Kolom (Baris 1–4)</label>
+          <select id="gridCols">
+            <option value="4">4 Kolom</option>
+            <option value="6">6 Kolom</option>
+            <option value="7">7 Kolom (Sheet Lama 7×4)</option>
+            <option value="8" selected>8 Kolom (Standar Anime 8×4)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Margin Kiri Label (%): <span id="mLeftVal">0</span>%</label>
+          <input type="range" id="mLeftPct" min="0" max="18" value="0" />
+        </div>
+        <div class="ctrl">
+          <label>Potong Bawah Tiap Baris (%): <span id="cutBotVal">0</span>%</label>
+          <input type="range" id="cutBotPct" min="0" max="24" value="0" />
+        </div>
+      </div>
+    </details>
+
+    <div class="action-bar">
+      <button class="zip-btn" id="zipBtn" disabled>📦 Unduh Semua (.ZIP)</button>
+      <button class="sec" id="playBtn">⏸️ Jeda</button>
+      <button class="sec" id="treeToggleBtn">📂 Lihat Isi ZIP</button>
+    </div>
+
+    <div class="status-box warn" id="statusBox">
+      Belum ada gambar diunggah. Ketuk <strong>📤 Upload Sprite Sheet 8×4 Lengkap</strong> di atas.
+    </div>
+
+    <div class="zip-tree" id="zipTree"></div>
+
+    <div id="detectWrap">
+      <div style="font-size:11px; color:#ffe082; margin-bottom:4px; font-weight:bold;">
+        🔍 Pratinjau Pemotongan (pastikan tiap karakter berada rapi di dalam kotaknya):
+      </div>
+      <canvas id="detectCanvas"></canvas>
+      <div class="legend" id="detectLegend"></div>
+    </div>
+  </div>
+
+  <div id="slotsContainer"></div>
+
+  <script>
+    const SLOTS = [
+      { key: "idle",    title: "🧍 IDLE / DIAM",         color: "#00e676", desc: "Seluruh 8 frame pose diam diekspor penuh." },
+      { key: "run",     title: "🏃 RUN / LARI",          color: "#29b6f6", desc: "Siklus lari 8 frame penuh simetris kiri–kanan." },
+      { key: "attack1", title: "⚔️ ATTACK 1 / SERANG",   color: "#ffa726", desc: "Seluruh 8 frame tarik/tebas & percikan cahaya terjaga utuh." },
+      { key: "attack2", title: "💥 ATTACK 2 (Serang 2)", color: "#ff7043", desc: "Otomatis mewarisi attack1 (atau upload versi 4-arah sendiri)." },
+      { key: "die",     title: "💀 DIE / MATI",          color: "#e040fb", desc: "Seluruh frame mati → elixir ungu → roh putih ikut terjaga!" }
+    ];
+
+    const DIR_LIST = [
+      { dir: "down",  label: "Depan" },
+      { dir: "right", label: "Kanan" },
+      { dir: "left",  label: "Kiri" },
+      { dir: "up",    label: "Belakang" }
+    ];
+
+    let splitMode = "full_8x4"; // "full_8x4" | "multi_dir_sheet"
+    let lastFullSheetImg = null;
+    let lastMultiImg = null;
+    let lastMultiCat = "run";
+
+    const slotFrames = { idle: [], run: [], attack1: [], attack2: [], die: [] };
+    const slotMeta = { idle: "", run: "", attack1: "", attack2: "", die: "" };
+    const slotAnimOverride = { idle: "global", run: "global", attack1: "global", attack2: "global", die: "sequence" };
+
+    // Bank override 4-arah asli: multiDirBank[slotKey] = { down: [...], right: [...], left: [...], up: [...] }
+    const multiDirBank = {};
+
+    const dirMap = {};
+    SLOTS.forEach(s => {
+      dirMap[s.key] = {
+        down:  { idx: 0, flip: false },
+        right: { idx: 0, flip: false },
+        left:  { idx: 0, flip: true },
+        up:    { idx: 0, flip: false }
+      };
+    });
+
+    let allOutputs = [];
+    let animTargets = [];
+    let animPlaying = true;
+    let lastRaf = 0;
+    let accMs = 0;
+    let animTick = 0;
+    let reprocessTimer = null;
+
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / Math.max(0.001, e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function setStatus(html, isWarn = false) {
+      const box = document.getElementById("statusBox");
+      box.className = isWarn ? "status-box warn" : "status-box";
+      box.innerHTML = html;
+    }
+
+    function getUnitName() {
+      return document.getElementById("troopName").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_") || "archer";
+    }
+
+    function updateModeUI() {
+      const isFull = splitMode === "full_8x4";
+      document.getElementById("modeFullBtn").classList.toggle("active", isFull);
+      document.getElementById("modeMultiBtn").classList.toggle("active", !isFull);
+      document.getElementById("multiBar").classList.toggle("show", !isFull);
+      document.getElementById("uploadLabel").textContent = isFull
+        ? "📤 Upload Sprite Sheet 8×4 Lengkap"
+        : "📤 Upload Sheet 8×4 Multi-Arah (Down/Right/Left/Up)";
+      document.getElementById("uploadHint").innerHTML = isFull
+        ? "Membagi otomatis ke folder <b>idle/</b>, <b>run/</b>, <b>attack1/</b>, <b>attack2/</b>, & <b>die/</b> — ke-8 frame asli langsung dipertahankan!"
+        : "Baris 1 = <b>down</b> • Baris 2 = <b>right</b> • Baris 3 = <b>left</b> • Baris 4 = <b>up</b> (8 frame/baris seperti anime). Upload tiap kategori lalu unduh 1 <b>.ZIP</b>!";
+      updateLegendUI();
+    }
+
+    function updateLegendUI() {
+      const leg = document.getElementById("detectLegend");
+      if (splitMode === "full_8x4") {
+        leg.innerHTML = `
+          <span class="leg-item"><i class="leg-dot" style="background:#00e676"></i>Baris 1: IDLE</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#29b6f6"></i>Baris 2: RUN</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#ffa726"></i>Baris 3: ATTACK</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#e040fb"></i>Baris 4: DIE</span>`;
+      } else {
+        leg.innerHTML = `
+          <span class="leg-item"><i class="leg-dot" style="background:#00e676"></i>Baris 1: DOWN (Depan)</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#29b6f6"></i>Baris 2: RIGHT (Kanan)</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#ffa726"></i>Baris 3: LEFT (Kiri)</span>
+          <span class="leg-item"><i class="leg-dot" style="background:#e040fb"></i>Baris 4: UP (Belakang)</span>`;
+      }
+    }
+
+    document.getElementById("modeFullBtn").onclick = () => {
+      splitMode = "full_8x4";
+      updateModeUI();
+    };
+    document.getElementById("modeMultiBtn").onclick = () => {
+      splitMode = "multi_dir_sheet";
+      document.getElementById("autoMirrorLeft").checked = false;
+      updateModeUI();
+    };
+
+    document.getElementById("presetClean8").onclick = () => {
+      document.getElementById("detectMode").value = "grid_fixed";
+      document.getElementById("gridCols").value = "8";
+      document.getElementById("bgTol").value = "18";
+      document.getElementById("tolVal").textContent = "18";
+      document.getElementById("mLeftPct").value = "0";
+      document.getElementById("mLeftVal").textContent = "0";
+      document.getElementById("cutBotPct").value = "0";
+      document.getElementById("cutBotVal").textContent = "0";
+      document.getElementById("removeLabels").checked = false;
+      document.getElementById("animMode").value = "sequence";
+      document.getElementById("lockScale").checked = true;
+      document.getElementById("fpsRange").value = "10";
+      document.getElementById("fpsVal").textContent = "10";
+      scheduleReprocess();
+    };
+
+    document.getElementById("presetClean7").onclick = () => {
+      document.getElementById("detectMode").value = "grid_fixed";
+      document.getElementById("gridCols").value = "7";
+      document.getElementById("bgTol").value = "18";
+      document.getElementById("tolVal").textContent = "18";
+      document.getElementById("mLeftPct").value = "0";
+      document.getElementById("mLeftVal").textContent = "0";
+      document.getElementById("cutBotPct").value = "0";
+      document.getElementById("cutBotVal").textContent = "0";
+      document.getElementById("removeLabels").checked = false;
+      document.getElementById("animMode").value = "sequence";
+      document.getElementById("lockScale").checked = true;
+      scheduleReprocess();
+    };
+
+    document.getElementById("presetLabel8").onclick = () => {
+      document.getElementById("detectMode").value = "auto";
+      document.getElementById("gridCols").value = "8";
+      document.getElementById("bgTol").value = "30";
+      document.getElementById("tolVal").textContent = "30";
+      document.getElementById("mLeftPct").value = "7";
+      document.getElementById("mLeftVal").textContent = "7";
+      document.getElementById("cutBotPct").value = "13";
+      document.getElementById("cutBotVal").textContent = "13";
+      document.getElementById("removeLabels").checked = true;
+      document.getElementById("animMode").value = "sequence";
+      scheduleReprocess();
+    };
+
+    document.getElementById("presetClearAll").onclick = () => {
+      lastFullSheetImg = null;
+      lastMultiImg = null;
+      SLOTS.forEach(s => {
+        slotFrames[s.key] = [];
+        slotMeta[s.key] = "";
+        delete multiDirBank[s.key];
+      });
+      document.getElementById("detectWrap").style.display = "none";
+      setStatus("Semua slot direset. Silakan upload sprite sheet baru.", true);
+      renderSlotsUI();
+      rebuildOutputs();
+    };
+
+    document.getElementById("treeToggleBtn").onclick = () => {
+      const tr = document.getElementById("zipTree");
+      tr.style.display = tr.style.display === "block" ? "none" : "block";
+    };
+
+    function scheduleReprocess() {
+      clearTimeout(reprocessTimer);
+      reprocessTimer = setTimeout(() => {
+        if (splitMode === "full_8x4" && lastFullSheetImg) {
+          processSheet(lastFullSheetImg, "full_8x4", null, false);
+        } else if (splitMode === "multi_dir_sheet" && lastMultiImg) {
+          processSheet(lastMultiImg, "multi_dir_sheet", lastMultiCat, false);
+        } else {
+          rebuildOutputs();
+        }
+      }, 90);
+    }
+
+    document.getElementById("sheetFile").addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        if (splitMode === "full_8x4") {
+          lastFullSheetImg = img;
+          processSheet(img, "full_8x4", null, true);
+        } else {
+          const cat = document.getElementById("multiTargetCat").value;
+          lastMultiImg = img;
+          lastMultiCat = cat;
+          processSheet(img, "multi_dir_sheet", cat, true);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        setStatus("Gagal membaca file gambar. Pastikan format PNG/JPG valid.", true);
+      };
+      img.src = url;
+      e.target.value = "";
+    });
+
+    ["troopName", "hdRes", "animMode", "lockScale", "autoMirrorLeft", "includeAttack2", "includeDie", "dieAllDirs", "tintUp", "smoothHD"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => rebuildOutputs());
+    });
+    ["detectMode", "removeLabels", "cleanHoles", "gridCols"].forEach(id => {
+      document.getElementById(id).addEventListener("input", scheduleReprocess);
+    });
+    document.getElementById("bgTol").addEventListener("input", (e) => {
+      document.getElementById("tolVal").textContent = e.target.value;
+      scheduleReprocess();
+    });
+    document.getElementById("mLeftPct").addEventListener("input", (e) => {
+      document.getElementById("mLeftVal").textContent = e.target.value;
+      scheduleReprocess();
+    });
+    document.getElementById("cutBotPct").addEventListener("input", (e) => {
+      document.getElementById("cutBotVal").textContent = e.target.value;
+      scheduleReprocess();
+    });
+    document.getElementById("fpsRange").addEventListener("input", (e) => {
+      document.getElementById("fpsVal").textContent = e.target.value;
+    });
+    document.getElementById("playBtn").addEventListener("click", () => {
+      animPlaying = !animPlaying;
+      document.getElementById("playBtn").textContent = animPlaying ? "⏸️ Jeda" : "▶️ Putar";
+    });
+    document.getElementById("zipBtn").addEventListener("click", downloadZip);
+
+    // -------------------------------------------------
+    // 1. HAPUS BACKGROUND (AMAN UNTUK HITAM POLOS #000000)
+    // -------------------------------------------------
+    function sampleBorderBgColor(d, W, H) {
+      const stepX = Math.max(1, Math.floor(W / 36));
+      const stepY = Math.max(1, Math.floor(H / 28));
+      const clusters = [];
+      const addPx = (x, y) => {
+        const i = (y * W + x) * 4;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const found = clusters.find(c => Math.abs(c.r - r) + Math.abs(c.g - g) + Math.abs(c.b - b) < 28);
+        if (found) { found.n++; found.rs += r; found.gs += g; found.bs += b; }
+        else clusters.push({ r, g, b, rs: r, gs: g, bs: b, n: 1 });
+      };
+      for (let x = 0; x < W; x += stepX) { addPx(x, 0); addPx(x, H - 1); }
+      for (let y = 0; y < H; y += stepY) { addPx(0, y); addPx(W - 1, y); }
+      clusters.sort((a, b) => b.n - a.n);
+      const top = clusters[0] || { rs: 0, gs: 0, bs: 0, n: 1 };
+      return [Math.round(top.rs / top.n), Math.round(top.gs / top.n), Math.round(top.bs / top.n)];
+    }
+
+    function cleanSheetBackground(img, bgTol, removeHoles) {
+      const maxDim = 2048;
+      const sc = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const W = Math.max(8, Math.round(img.naturalWidth * sc));
+      const H = Math.max(8, Math.round(img.naturalHeight * sc));
+
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, W, H);
+
+      const imgData = ctx.getImageData(0, 0, W, H);
+      const d = imgData.data;
+      const total = W * H;
+
+      let transCount = 0;
+      const step = Math.max(4, Math.floor(total / 2500) * 4);
+      for (let i = 3; i < d.length; i += step) if (d[i] < 20) transCount++;
+
+      if (transCount <= 25) {
+        const [bgR, bgG, bgB] = sampleBorderBgColor(d, W, H);
+        const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+        const bgSat = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
+        const isPureBlack = bgLum < 12;
+        const isDarkBg = bgLum < 68;
+
+        const isBg = (p, strict = false) => {
+          const i = p * 4;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+          const sat = maxC - minC;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+
+          if (isPureBlack) {
+            if (sat > (strict ? 12 : 18) && maxC > bgTol * 0.8) return false;
+            return maxC <= (strict ? bgTol * 0.72 : bgTol);
+          }
+          if (isDarkBg) {
+            if (sat > (strict ? 16 : 26)) return false;
+            if (strict) return lum <= bgLum + bgTol * 0.70 && diff <= bgTol * 2.0 && sat <= 16;
+            if (lum <= bgLum + bgTol * 0.88 && diff <= bgTol * 2.4) return true;
+            return lum <= bgLum + bgTol * 1.15 && diff <= bgTol * 2.8 && sat <= 20;
+          }
+          if (bgSat < 26) {
+            return diff < (strict ? bgTol * 1.3 : bgTol * 2.1) && sat < (strict ? 20 : 32);
+          }
+          return diff < (strict ? bgTol * 1.6 : bgTol * 2.4);
+        };
+
+        const visited = new Uint8Array(total);
+        const q = new Int32Array(total);
+        let head = 0, tail = 0;
+
+        for (let x = 0; x < W; x++) {
+          if (isBg(x) && !visited[x]) { visited[x] = 1; q[tail++] = x; }
+          const bot = (H - 1) * W + x;
+          if (isBg(bot) && !visited[bot]) { visited[bot] = 1; q[tail++] = bot; }
+        }
+        for (let y = 0; y < H; y++) {
+          const l = y * W, r = l + W - 1;
+          if (isBg(l) && !visited[l]) { visited[l] = 1; q[tail++] = l; }
+          if (isBg(r) && !visited[r]) { visited[r] = 1; q[tail++] = r; }
+        }
+
+        while (head < tail) {
+          const p = q[head++];
+          d[p * 4 + 3] = 0;
+          const px = p % W, py = (p - px) / W;
+          if (px > 0 && !visited[p - 1] && isBg(p - 1)) { visited[p - 1] = 1; q[tail++] = p - 1; }
+          if (px < W - 1 && !visited[p + 1] && isBg(p + 1)) { visited[p + 1] = 1; q[tail++] = p + 1; }
+          if (py > 0 && !visited[p - W] && isBg(p - W)) { visited[p - W] = 1; q[tail++] = p - W; }
+          if (py < H - 1 && !visited[p + W] && isBg(p + W)) { visited[p + W] = 1; q[tail++] = p + W; }
+        }
+
+        if (removeHoles) {
+          const seen = new Uint8Array(total);
+          const minHole = Math.max(8, Math.round(total * 0.00004));
+          for (let sp = 0; sp < total; sp++) {
+            if (d[sp * 4 + 3] === 0 || seen[sp] || !isBg(sp, true)) continue;
+            let h = 0, tl = 0, hasCore = false;
+            seen[sp] = 1; q[tl++] = sp;
+            while (h < tl) {
+              const p = q[h++];
+              const px = p % W, py = (p - px) / W;
+              if (!hasCore && px >= 1 && px < W - 1 && py >= 1 && py < H - 1) {
+                if (isBg(p - 1, true) && isBg(p + 1, true) && isBg(p - W, true) && isBg(p + W, true) &&
+                    isBg(p - W - 1, true) && isBg(p - W + 1, true) && isBg(p + W - 1, true) && isBg(p + W + 1, true)) {
+                  hasCore = true;
+                }
+              }
+              if (px > 0 && !seen[p - 1] && d[(p - 1) * 4 + 3] > 0 && isBg(p - 1, true)) { seen[p - 1] = 1; q[tl++] = p - 1; }
+              if (px < W - 1 && !seen[p + 1] && d[(p + 1) * 4 + 3] > 0 && isBg(p + 1, true)) { seen[p + 1] = 1; q[tl++] = p + 1; }
+              if (py > 0 && !seen[p - W] && d[(p - W) * 4 + 3] > 0 && isBg(p - W, true)) { seen[p - W] = 1; q[tl++] = p - W; }
+              if (py < H - 1 && !seen[p + W] && d[(p + W) * 4 + 3] > 0 && isBg(p + W, true)) { seen[p + W] = 1; q[tl++] = p + W; }
+            }
+            if (hasCore && tl >= minHole) {
+              for (let k = 0; k < tl; k++) d[q[k] * 4 + 3] = 0;
+            }
+          }
+        }
+
+        if (isDarkBg) {
+          for (let y = 1; y < H - 1; y++) {
+            for (let x = 1; x < W - 1; x++) {
+              const p = y * W + x;
+              const i = p * 4;
+              if (d[i + 3] === 0) continue;
+              const adjEmpty = (d[(p - 1) * 4 + 3] === 0 || d[(p + 1) * 4 + 3] === 0 ||
+                                d[(p - W) * 4 + 3] === 0 || d[(p + W) * 4 + 3] === 0);
+              if (!adjEmpty) continue;
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const maxC = Math.max(r, g, b);
+              const sat = maxC - Math.min(r, g, b);
+              if (sat <= 16 && maxC <= bgLum + bgTol * 1.9) {
+                const factor = clamp((maxC - (bgLum + bgTol * 0.45)) / Math.max(1, bgTol * 1.45), 0.12, 1);
+                d[i + 3] = Math.round(d[i + 3] * factor);
+              }
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      return { canvas: c, data: d, W, H };
+    }
+
+    // -------------------------------------------------
+    // 2. GRID PRESISI 4 BARIS × N KOLOM (DEFAULT 8×4)
+    // -------------------------------------------------
+    function detectRowsFixedGrid(sheet, rowKeys) {
+      const { canvas, data, W, H } = sheet;
+      const mLeftPct = Number(document.getElementById("mLeftPct").value) / 100;
+      const cutBotPct = Number(document.getElementById("cutBotPct").value) / 100;
+      const cols = Number(document.getElementById("gridCols").value);
+
+      const startX = Math.round(W * mLeftPct);
+      const usableW = Math.max(16, W - startX);
+      const rowH = H / rowKeys.length;
+      const cellW = usableW / cols;
+
+      const rowResults = {};
+      const allDebugBoxes = [];
+
+      rowKeys.forEach((key, r) => {
+        const ry1 = Math.round(r * rowH);
+        const ry2 = Math.min(H, Math.round((r + 1) * rowH - rowH * cutBotPct));
+        const ch = Math.max(8, ry2 - ry1);
+        const frames = [];
+
+        for (let c = 0; c < cols; c++) {
+          const rx1 = Math.round(startX + c * cellW);
+          const rx2 = Math.min(W, Math.round(startX + (c + 1) * cellW));
+          const cw = Math.max(8, rx2 - rx1);
+
+          let lx1 = cw, ly1 = ch, lx2 = 0, ly2 = 0, mass = 0;
+          for (let y = 0; y < ch; y++) {
+            const gy = ry1 + y;
+            for (let x = 0; x < cw; x++) {
+              const gx = rx1 + x;
+              if (data[(gy * W + gx) * 4 + 3] > 20) {
+                if (x < lx1) lx1 = x;
+                if (x > lx2) lx2 = x;
+                if (y < ly1) ly1 = y;
+                if (y > ly2) ly2 = y;
+                mass++;
+              }
+            }
+          }
+
+          const minMass = Math.max(15, Math.round(cw * ch * 0.00035));
+          if (mass >= minMass) {
+            const fc = document.createElement("canvas");
+            fc.width = cw; fc.height = ch;
+            fc.getContext("2d").drawImage(canvas, rx1, ry1, cw, ch, 0, 0, cw, ch);
+
+            frames.push({
+              canvas: fc,
+              w: cw,
+              h: ch,
+              relBot: Math.max(0, (ch - 1) - ly2),
+              tight: { lx1, ly1, lx2, ly2, tw: lx2 - lx1 + 1, th: ly2 - ly1 + 1 },
+              isCellFixed: true,
+              flip: false,
+              box: { x: rx1, y: ry1, w: cw, h: ch }
+            });
+            allDebugBoxes.push({ key, idx: frames.length, x: rx1, y: ry1, w: cw, h: ch });
+          } else {
+            allDebugBoxes.push({ key, idx: "∅", empty: true, x: rx1, y: ry1, w: cw, h: ch });
+          }
+        }
+        rowResults[key] = frames;
+      });
+
+      return { rowResults, allDebugBoxes, cleanCanvas: canvas, W, H };
+    }
+
+    // -------------------------------------------------
+    // 3. CONNECTED COMPONENTS & DETEKSI CERDAS (CADANGAN SHEET BERLABEL)
+    // -------------------------------------------------
+    function findComponents(d, W, H) {
+      const total = W * H;
+      const compId = new Int32Array(total);
+      const q = new Int32Array(total);
+      const comps = [];
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const sp = y * W + x;
+          if (d[sp * 4 + 3] <= 24 || compId[sp] !== 0) continue;
+          const id = comps.length + 1;
+          let head = 0, tail = 0;
+          let minX = W, maxX = 0, minY = H, maxY = 0;
+          let sumSat = 0, sumLum = 0;
+          compId[sp] = id; q[tail++] = sp;
+          while (head < tail) {
+            const cur = q[head++];
+            const cx = cur % W, cy = (cur - cx) / W;
+            const ci = cur * 4;
+            const r = d[ci], g = d[ci + 1], b = d[ci + 2];
+            sumSat += Math.max(r, g, b) - Math.min(r, g, b);
+            sumLum += 0.299 * r + 0.587 * g + 0.114 * b;
+            if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+            if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+            for (let dy = -1; dy <= 1; dy++) {
+              const ny = cy + dy; if (ny < 0 || ny >= H) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const nx = cx + dx; if (nx < 0 || nx >= W) continue;
+                const np = ny * W + nx;
+                if (compId[np] === 0 && d[np * 4 + 3] > 24) { compId[np] = id; q[tail++] = np; }
+              }
+            }
+          }
+          comps.push({
+            id, mass: tail, minX, maxX, minY, maxY,
+            w: maxX - minX + 1, h: maxY - minY + 1,
+            cy: (minY + maxY) * 0.5,
+            avgSat: sumSat / tail,
+            avgLum: sumLum / tail
+          });
+        }
+      }
+      return { compId, comps };
+    }
+
+    function cropCleanSprite(cleanCanvas, compId, d, W, H, box, bannedMask, rowBaseY) {
+      const pad = 3;
+      const sx = Math.max(0, box.minX - pad);
+      const sy = Math.max(0, box.minY - pad);
+      const ex = Math.min(W, box.maxX + 1 + pad);
+      const ey = Math.min(H, box.maxY + 1 + pad);
+      const sw = Math.max(4, ex - sx);
+      const sh = Math.max(4, ey - sy);
+
+      const fc = document.createElement("canvas");
+      fc.width = sw; fc.height = sh;
+      const fctx = fc.getContext("2d");
+      fctx.drawImage(cleanCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      if (bannedMask) {
+        const fd = fctx.getImageData(0, 0, sw, sh);
+        const fpx = fd.data;
+        const allowSet = box.allowIds || null;
+        for (let y = 0; y < sh; y++) {
+          const gy = sy + y;
+          for (let x = 0; x < sw; x++) {
+            const gx = sx + x;
+            const cid = compId[gy * W + gx];
+            if (cid > 0 && (bannedMask[cid] === 1 || (allowSet && !allowSet.has(cid)))) {
+              fpx[(y * sw + x) * 4 + 3] = 0;
+            }
+          }
+        }
+        fctx.putImageData(fd, 0, 0);
+      }
+
+      return {
+        canvas: fc, w: sw, h: sh,
+        relBot: rowBaseY != null ? Math.max(0, rowBaseY - box.maxY) : 0,
+        tight: { lx1: 0, ly1: 0, lx2: sw - 1, ly2: sh - 1, tw: sw, th: sh },
+        isCellFixed: false,
+        flip: false,
+        box: { x: sx, y: sy, w: sw, h: sh }
+      };
+    }
+
+    function detectRowsAuto(sheet, removeLabels, rowKeys) {
+      const { canvas, data, W, H } = sheet;
+      const total = W * H;
+      const { compId, comps } = findComponents(data, W, H);
+      const banned = new Uint8Array(comps.length + 1);
+
+      const isMainBody = (cp) => {
+        if (cp.h >= H * 0.065 && cp.mass >= Math.max(30, total * 0.0005)) return true;
+        if (cp.w >= W * 0.025 && cp.h >= H * 0.032 && cp.avgSat >= 26 && cp.mass >= Math.max(28, total * 0.0004)) return true;
+        if (cp.avgLum >= 165 && cp.mass >= Math.max(40, total * 0.0003)) return true;
+        return false;
+      };
+
+      const mainBodies = comps.filter(isMainBody);
+      if (mainBodies.length === 0) return null;
+
+      if (removeLabels) {
+        const bodyMinX = Math.min(...mainBodies.map(c => c.minX));
+        comps.forEach(cp => { if (cp.maxX < bodyMinX - W * 0.012) banned[cp.id] = 1; });
+      }
+
+      const yOcc = new Uint8Array(H);
+      mainBodies.forEach(cp => { for (let y = cp.minY; y <= cp.maxY; y++) yOcc[y] = 1; });
+
+      const rawBands = [];
+      let inBand = false, bStart = 0;
+      const mergeGap = Math.max(3, Math.round(H * 0.022));
+      for (let y = 0; y < H; y++) {
+        if (yOcc[y] && !inBand) { inBand = true; bStart = y; }
+        else if (!yOcc[y] && inBand) {
+          let ahead = false;
+          for (let k = 1; k <= mergeGap && y + k < H; k++) if (yOcc[y + k]) { ahead = true; break; }
+          if (!ahead) { rawBands.push({ top: bStart, bot: y - 1 }); inBand = false; }
+        }
+      }
+      if (inBand) rawBands.push({ top: bStart, bot: H - 1 });
+
+      const bands = rawBands.filter(b => (b.bot - b.top + 1) >= H * 0.052);
+      if (bands.length === 0) return null;
+
+      const rowResults = {};
+      const allDebugBoxes = [];
+
+      bands.slice(0, rowKeys.length).forEach((band, bIdx) => {
+        const key = rowKeys[bIdx];
+        const bandBodies = mainBodies.filter(c => c.cy >= band.top - 4 && c.cy <= band.bot + 4);
+        if (bandBodies.length === 0) return;
+
+        const maxMass = Math.max(...bandBodies.map(c => c.mass));
+        const anchors = bandBodies
+          .filter(c => c.mass >= maxMass * 0.08 || c.avgLum >= 165)
+          .map(c => ({ minX: c.minX, maxX: c.maxX, minY: c.minY, maxY: c.maxY, mass: c.mass, allowIds: new Set([c.id]) }))
+          .sort((a, b) => a.minX - b.minX);
+
+        const merged = [];
+        anchors.forEach(an => {
+          const prev = merged[merged.length - 1];
+          if (prev) {
+            const ov = Math.min(prev.maxX, an.maxX) - Math.max(prev.minX, an.minX);
+            const minW = Math.min(prev.maxX - prev.minX + 1, an.maxX - an.minX + 1);
+            if (ov > minW * 0.25) {
+              prev.minX = Math.min(prev.minX, an.minX);
+              prev.maxX = Math.max(prev.maxX, an.maxX);
+              prev.minY = Math.min(prev.minY, an.minY);
+              prev.maxY = Math.max(prev.maxY, an.maxY);
+              prev.mass += an.mass;
+              an.allowIds.forEach(id => prev.allowIds.add(id));
+              return;
+            }
+          }
+          merged.push(an);
+        });
+
+        const anchorIds = new Set();
+        merged.forEach(m => m.allowIds.forEach(id => anchorIds.add(id)));
+        const rowBaseY = Math.max(...merged.map(m => m.maxY));
+        const medianBot = merged.map(m => m.maxY).sort((a, b) => a - b)[Math.floor(merged.length / 2)] || band.bot;
+        const avgW = merged.reduce((s, m) => s + (m.maxX - m.minX + 1), 0) / Math.max(1, merged.length);
+        const nextTop = bIdx + 1 < bands.length ? bands[bIdx + 1].top : H;
+
+        comps.forEach(cp => {
+          if (banned[cp.id] || anchorIds.has(cp.id)) return;
+          if (cp.cy < Math.max(0, band.top - H * 0.025) || cp.cy > Math.min(nextTop - 2, band.bot + H * 0.06)) return;
+          if (removeLabels && cp.h < H * 0.045 && cp.avgSat < 30 && cp.minY >= medianBot - H * 0.008 && cp.mass < maxMass * 0.14) {
+            banned[cp.id] = 1; return;
+          }
+          if (cp.mass < Math.max(5, total * 0.00003)) { banned[cp.id] = 1; return; }
+          let nearest = null, bestGap = Infinity;
+          merged.forEach(m => {
+            const gx = cp.maxX < m.minX ? m.minX - cp.maxX : (cp.minX > m.maxX ? cp.minX - m.maxX : 0);
+            if (gx < bestGap) { bestGap = gx; nearest = m; }
+          });
+          if (nearest && bestGap <= Math.max(10, avgW * 0.6)) {
+            nearest.minX = Math.min(nearest.minX, cp.minX);
+            nearest.maxX = Math.max(nearest.maxX, cp.maxX);
+            nearest.minY = Math.min(nearest.minY, cp.minY);
+            nearest.maxY = Math.max(nearest.maxY, cp.maxY);
+            nearest.allowIds.add(cp.id);
+          } else { banned[cp.id] = 1; }
+        });
+
+        rowResults[key] = merged.map((m, idx) => {
+          const fr = cropCleanSprite(canvas, compId, data, W, H, m, banned, rowBaseY);
+          allDebugBoxes.push({ key, idx: idx + 1, ...fr.box });
+          return fr;
+        });
+      });
+
+      return { rowResults, allDebugBoxes, cleanCanvas: canvas, W, H };
+    }
+
+    // -------------------------------------------------
+    // 4. PROSES GAMBAR UTAMA (MODE 8×4 LENGKAP & MULTI-ARAH)
+    // -------------------------------------------------
+    function drawDetectPreview(detected, colorMap) {
+      const wrap = document.getElementById("detectWrap");
+      const dcv = document.getElementById("detectCanvas");
+      wrap.style.display = "block";
+      dcv.width = detected.W; dcv.height = detected.H;
+      const dctx = dcv.getContext("2d");
+      dctx.drawImage(detected.cleanCanvas, 0, 0);
+
+      const lw = Math.max(2, Math.round(detected.W / 380));
+      const fsz = Math.max(12, Math.round(detected.H / 28));
+      dctx.font = `bold ${fsz}px sans-serif`;
+
+      detected.allDebugBoxes.forEach(b => {
+        const col = b.empty ? "rgba(255,255,255,0.28)" : (colorMap[b.key] || "#fff");
+        dctx.lineWidth = lw;
+        dctx.setLineDash(b.empty ? [6, 6] : []);
+        dctx.strokeStyle = col;
+        dctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+        dctx.setLineDash([]);
+        dctx.fillStyle = "rgba(0,0,0,0.72)";
+        dctx.fillRect(b.x + 2, b.y + 2, fsz + 10, fsz + 2);
+        dctx.fillStyle = col;
+        dctx.fillText(String(b.idx), b.x + 6, b.y + fsz);
+      });
+    }
+
+    function processSheet(img, mode, targetCat, resetDirMap) {
+      const bgTol = Number(document.getElementById("bgTol").value);
+      const removeHoles = document.getElementById("cleanHoles").checked;
+      const removeLabels = document.getElementById("removeLabels").checked;
+      const dMode = document.getElementById("detectMode").value;
+      const cols = document.getElementById("gridCols").value;
+      const sheet = cleanSheetBackground(img, bgTol, removeHoles);
+
+      const rowKeys = mode === "full_8x4"
+        ? ["idle", "run", "attack1", "die"]
+        : ["down", "right", "left", "up"];
+
+      const detected = dMode === "grid_fixed"
+        ? detectRowsFixedGrid(sheet, rowKeys)
+        : detectRowsAuto(sheet, removeLabels, rowKeys);
+
+      if (!detected || Object.keys(detected.rowResults).length === 0) {
+        setStatus("Tidak menemukan baris sprite. Coba ganti <b>Mode Pemotongan</b> atau geser <b>Toleransi Hapus BG</b>.", true);
+        return;
+      }
+
+      const colorMap = mode === "full_8x4"
+        ? { idle: "#00e676", run: "#29b6f6", attack1: "#ffa726", die: "#e040fb" }
+        : { down: "#00e676", right: "#29b6f6", left: "#ffa726", up: "#e040fb" };
+      drawDetectPreview(detected, colorMap);
+
+      if (mode === "full_8x4") {
+        ["idle", "run", "attack1", "die"].forEach(k => {
+          slotFrames[k] = detected.rowResults[k] || [];
+          slotMeta[k] = slotFrames[k].length > 0 ? `Dari Sheet ${cols}×4` : "";
+          if (resetDirMap && slotFrames[k].length > 0) {
+            dirMap[k] = {
+              down:  { idx: 0, flip: false },
+              right: { idx: 0, flip: false },
+              left:  { idx: 0, flip: true },
+              up:    { idx: 0, flip: false }
+            };
+          }
+        });
+        slotFrames.attack2 = slotFrames.attack1.map(fr => ({ ...fr }));
+        slotMeta.attack2 = slotFrames.attack1.length > 0 ? "Auto dari attack1" : "";
+
+        const counts = ["idle", "run", "attack1", "die"].map(k => slotFrames[k].length);
+        setStatus(
+          `✅ Sheet ${cols}×4 terpotong rapi! <strong>IDLE: ${counts[0]}f</strong> • <strong>RUN: ${counts[1]}f</strong> • <strong>ATTACK: ${counts[2]}f</strong> • <strong>DIE: ${counts[3]}f</strong>. Semua frame asli aktif!`,
+          false
+        );
+      } else {
+        const cat = targetCat || "run";
+        const down = detected.rowResults.down || [];
+        const right = detected.rowResults.right || down;
+        const left = detected.rowResults.left || right;
+        const up = detected.rowResults.up || down;
+        multiDirBank[cat] = { down, right, left, up };
+        slotFrames[cat] = right.length > 0 ? right.map(fr => ({ ...fr })) : down.map(fr => ({ ...fr }));
+        slotMeta[cat] = `4-Arah Asli (${cols}×4)`;
+        setStatus(
+          `🧭 Sheet 4-arah untuk <strong>${cat}/</strong> tersimpan! <strong>down: ${down.length}f</strong> • <strong>right: ${right.length}f</strong> • <strong>left: ${left.length}f</strong> • <strong>up: ${up.length}f</strong>. Skala 4 arah otomatis dikunci sama.`,
+          false
+        );
+      }
+
+      renderSlotsUI();
+      rebuildOutputs();
+    }
+
+    async function handleSlotUpload(slotKey, fileList) {
+      const files = Array.from(fileList || []).sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+      );
+      if (files.length === 0) return;
+
+      const bgTol = Number(document.getElementById("bgTol").value);
+      const removeHoles = document.getElementById("cleanHoles").checked;
+      const newFrames = [];
+
+      for (const f of files) {
+        const img = await new Promise((res, rej) => {
+          const u = URL.createObjectURL(f);
+          const im = new Image();
+          im.onload = () => { URL.revokeObjectURL(u); res(im); };
+          im.onerror = rej;
+          im.src = u;
+        });
+        const sh = cleanSheetBackground(img, bgTol, removeHoles);
+        if (files.length === 1 && img.naturalWidth / Math.max(1, img.naturalHeight) > 2.2) {
+          const det = document.getElementById("detectMode").value === "grid_fixed"
+            ? detectRowsFixedGrid(sh, [slotKey])
+            : detectRowsAuto(sh, false, [slotKey]);
+          if (det && det.rowResults[slotKey]) {
+            det.rowResults[slotKey].forEach(fr => newFrames.push(fr));
+          }
+        }
+        if (newFrames.length === 0) {
+          const fc = document.createElement("canvas");
+          fc.width = sh.W; fc.height = sh.H;
+          fc.getContext("2d").drawImage(sh.canvas, 0, 0);
+          newFrames.push({
+            canvas: fc, w: sh.W, h: sh.H, relBot: 0,
+            tight: { lx1: 0, ly1: 0, lx2: sh.W - 1, ly2: sh.H - 1, tw: sh.W, th: sh.H },
+            isCellFixed: false, flip: false
+          });
+        }
+      }
+
+      if (newFrames.length > 0) {
+        delete multiDirBank[slotKey];
+        slotFrames[slotKey] = newFrames;
+        slotMeta[slotKey] = "Upload Manual";
+        renderSlotsUI();
+        rebuildOutputs();
+      }
+    }
+
+    // -------------------------------------------------
+    // 5. BUILDER STRIP (LOCK SCALE & FULL REAL FRAMES)
+    // -------------------------------------------------
+    function computeGlobalMetrics(frameGroups) {
+      const fixed = [];
+      frameGroups.forEach(arr => (arr || []).forEach(f => { if (f.isCellFixed && f.tight) fixed.push(f); }));
+      if (fixed.length === 0) return null;
+
+      const refW = fixed[0].w;
+      const halfCW = refW * 0.5;
+      let uMinX = refW, uMaxX = 0, uMinY = fixed[0].h, uMaxY = 0;
+      fixed.forEach(f => {
+        const offX = (refW - f.w) * 0.5;
+        const lx1 = f.tight.lx1 + offX;
+        const lx2 = f.tight.lx2 + offX;
+        if (lx1 < uMinX) uMinX = lx1;
+        if (lx2 > uMaxX) uMaxX = lx2;
+        if (f.tight.ly1 < uMinY) uMinY = f.tight.ly1;
+        if (f.tight.ly2 > uMaxY) uMaxY = f.tight.ly2;
+      });
+      const maxHalfW = Math.max(Math.abs(uMinX - halfCW), Math.abs(uMaxX - halfCW), (uMaxX - uMinX + 1) * 0.5);
+      return { refW, halfCW, maxHalfW, uMinY, uMaxY };
+    }
+
+    function buildSequenceStrip(frames, outSize, smoothHD, opts = {}) {
+      const n = Math.max(1, frames.length);
+      const strip = document.createElement("canvas");
+      strip.width = outSize * n;
+      strip.height = outSize;
+      const ctx = strip.getContext("2d");
+      ctx.imageSmoothingEnabled = smoothHD;
+      if (smoothHD) ctx.imageSmoothingQuality = "high";
+
+      const useFixed = opts.lockScale && frames.every(f => f.isCellFixed && f.tight);
+      if (useFixed) {
+        const m = opts.globalMetrics || computeGlobalMetrics([frames]);
+        const localMinY = Math.min(...frames.map(f => f.tight.ly1));
+        const localMaxY = Math.max(...frames.map(f => f.tight.ly2));
+        const localHalfW = Math.max(
+          ...frames.map(f => Math.max(Math.abs(f.tight.lx1 - f.w * 0.5), Math.abs(f.tight.lx2 - f.w * 0.5)))
+        );
+
+        const maxHalfW = Math.max(m.maxHalfW, localHalfW);
+        const topY = Math.min(m.uMinY, localMinY);
+        const botY = Math.max(m.uMaxY, localMaxY);
+        const spanW = Math.max(8, maxHalfW * 2);
+        const spanH = Math.max(8, botY - topY + 1);
+        const scale = Math.min((outSize * 0.88) / spanW, (outSize * 0.88) / spanH);
+
+        const destFootY = outSize * 0.90;
+        let drawY = Math.min(destFootY - m.uMaxY * scale, outSize * 0.94 - botY * scale);
+        drawY = Math.max(outSize * 0.03 - topY * scale, drawY);
+
+        frames.forEach((f, i) => {
+          const totalFlip = Boolean(opts.flipX) !== Boolean(f.flip);
+          const cx = i * outSize + outSize * 0.5;
+          const dw = f.w * scale;
+          const dh = f.h * scale;
+          const bounceY = opts.addBounce ? -Math.abs(Math.sin((i / n) * Math.PI * 2)) * outSize * 0.045 : 0;
+
+          ctx.save();
+          if (opts.tintDark) ctx.filter = "brightness(0.86) saturate(0.92)";
+          ctx.translate(cx, bounceY);
+          if (totalFlip) ctx.scale(-1, 1);
+          ctx.drawImage(f.canvas, -dw * 0.5, drawY, dw, dh);
+          ctx.restore();
+        });
+      } else {
+        const maxH = Math.max(10, ...frames.map(f => f.h));
+        const maxW = Math.max(10, ...frames.map(f => f.w));
+        const maxRel = opts.useRelativeY ? Math.max(0, ...frames.map(f => f.relBot || 0)) : 0;
+        const scale = Math.min((outSize * 0.80) / (maxH + maxRel * 0.65), (outSize * 0.84) / maxW);
+        const baseFootY = Math.round(outSize * 0.90);
+
+        frames.forEach((f, i) => {
+          const dw = f.w * scale;
+          const dh = f.h * scale;
+          const lift = opts.useRelativeY ? (f.relBot || 0) * scale * 0.82 : 0;
+          const bounceY = opts.addBounce ? -Math.abs(Math.sin((i / n) * Math.PI * 2)) * outSize * 0.045 : 0;
+          const drawY = Math.max(outSize * 0.04, baseFootY - lift - dh) + bounceY;
+          const totalFlip = Boolean(opts.flipX) !== Boolean(f.flip);
+
+          ctx.save();
+          if (opts.tintDark) ctx.filter = "brightness(0.86) saturate(0.92)";
+          ctx.translate(i * outSize + outSize * 0.5, 0);
+          if (totalFlip) ctx.scale(-1, 1);
+          ctx.drawImage(f.canvas, -dw * 0.5, drawY, dw, dh);
+          ctx.restore();
+        });
+      }
+
+      return { canvas: strip, count: n };
+    }
+
+    function buildSinglePoseStrip(frame, action, flipX, outSize, smoothHD, tintDark) {
+      const n = 8;
+      const strip = document.createElement("canvas");
+      strip.width = outSize * n;
+      strip.height = outSize;
+      const ctx = strip.getContext("2d");
+      ctx.imageSmoothingEnabled = smoothHD;
+      if (smoothHD) ctx.imageSmoothingQuality = "high";
+
+      const scale = Math.min((outSize * 0.78) / Math.max(8, frame.h), (outSize * 0.78) / Math.max(8, frame.w));
+      const dw = frame.w * scale;
+      const dh = frame.h * scale;
+      const footY = Math.round(outSize * 0.89);
+      const totalFlip = Boolean(flipX) !== Boolean(frame.flip);
+      const fDir = totalFlip ? -1 : 1;
+
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const ph = t * Math.PI * 2;
+        let ox = 0, oy = 0, sx = 1, sy = 1, tilt = 0;
+
+        if (action === "idle") {
+          const b = Math.sin(ph);
+          sx = 1 - b * 0.024; sy = 1 + b * 0.032; tilt = b * 0.015;
+        } else if (action === "run") {
+          const s = Math.sin(ph), b = Math.abs(s);
+          oy = -b * outSize * 0.068;
+          sx = 1 + (0.045 - b * 0.08); sy = 1 - (0.045 - b * 0.08);
+          tilt = s * 0.055 + fDir * 0.055;
+        } else if (action === "attack1" || action === "attack2") {
+          const heavy = action === "attack2";
+          if (t < 0.34) {
+            const k = t / 0.34;
+            ox = -fDir * outSize * (heavy ? 0.055 : 0.04) * k;
+            tilt = -fDir * (heavy ? 0.13 : 0.09) * k;
+          } else if (t < 0.65) {
+            const e = Math.sin(((t - 0.34) / 0.31) * Math.PI * 0.5);
+            ox = fDir * outSize * (heavy ? 0.09 : 0.065) * e;
+            tilt = fDir * (heavy ? 0.16 : 0.11) * e;
+          } else {
+            const rem = 1 - smoothstep(0.65, 1, t);
+            ox = fDir * outSize * (heavy ? 0.09 : 0.065) * rem;
+            tilt = fDir * (heavy ? 0.16 : 0.11) * rem;
+          }
+        }
+
+        ctx.save();
+        if (tintDark) ctx.filter = "brightness(0.86) saturate(0.92)";
+        ctx.translate(i * outSize + outSize * 0.5 + ox, footY + oy);
+        ctx.rotate(tilt);
+        ctx.scale(totalFlip ? -sx : sx, sy);
+        ctx.drawImage(frame.canvas, -dw * 0.5, -dh, dw, dh);
+        ctx.restore();
+      }
+      return { canvas: strip, count: n };
+    }
+
+    // -------------------------------------------------
+    // 6. UI SLOT & BANGUN OUTPUT ZIP
+    // -------------------------------------------------
+    function renderSlotsUI() {
+      const root = document.getElementById("slotsContainer");
+      root.innerHTML = "";
+
+      SLOTS.forEach(st => {
+        const frames = slotFrames[st.key];
+        const hasMulti = Boolean(multiDirBank[st.key]);
+        const card = document.createElement("div");
+        card.className = "slot-card";
+
+        const badgeClass = hasMulti ? "badge multi" : (frames.length > 0 ? "badge ok" : "badge");
+        const badgeText = hasMulti
+          ? `🧭 4-Arah Asli (${(multiDirBank[st.key].down || []).length}f)`
+          : (frames.length > 0 ? `${frames.length} Frame${slotMeta[st.key] ? " • " + slotMeta[st.key] : ""}` : "Kosong");
+
+        card.innerHTML = `
+          <div class="slot-head">
+            <span class="slot-title">${st.title}</span>
+            <span class="${badgeClass}" id="badge-${st.key}">${badgeText}</span>
+          </div>
+          <div class="slot-tools" ${st.key === "die" ? 'style="display:none;"' : ""}>
+            <span>Mode Animasi Slot:</span>
+            <select id="slotmode-${st.key}">
+              <option value="global" ${slotAnimOverride[st.key] === "global" ? "selected" : ""}>Ikuti Global</option>
+              <option value="sequence" ${slotAnimOverride[st.key] === "sequence" ? "selected" : ""}>Semua Frame Asli</option>
+              <option value="hybrid" ${slotAnimOverride[st.key] === "hybrid" ? "selected" : ""}>Frame Asli + Bounce</option>
+              <option value="single" ${slotAnimOverride[st.key] === "single" ? "selected" : ""}>1 Pose + Gerak Prosedural</option>
+            </select>
+            ${hasMulti ? `<button type="button" class="danger" id="clearmulti-${st.key}">Hapus 4-Arah</button>` : ""}
+          </div>
+          <div class="thumb-strip" id="thumbs-${st.key}"></div>
+          <div class="anim-main" id="animmain-${st.key}" style="${frames.length > 0 ? "" : "display:none;"}">
+            <canvas class="big-anim" id="biganim-${st.key}" width="160" height="160"></canvas>
+            <div class="anim-info">
+              <strong>Pratinjau Semua Frame (${frames.length} Pose)</strong>
+              <span>${st.desc}</span>
+            </div>
+          </div>
+          <div class="dir-grid" id="dirs-${st.key}"></div>
+          <div class="small-upload">
+            <label for="subfile-${st.key}">📁 Ganti Slot Ini Saja</label>
+            <input type="file" id="subfile-${st.key}" accept="image/*" multiple />
+          </div>
+        `;
+        root.appendChild(card);
+
+        const selMode = document.getElementById(`slotmode-${st.key}`);
+        if (selMode) selMode.onchange = (e) => { slotAnimOverride[st.key] = e.target.value; rebuildOutputs(); };
+
+        const clrBtn = document.getElementById(`clearmulti-${st.key}`);
+        if (clrBtn) clrBtn.onclick = () => {
+          delete multiDirBank[st.key];
+          slotMeta[st.key] = frames.length ? `Dari Sheet ${document.getElementById("gridCols").value}×4` : "";
+          renderSlotsUI();
+          rebuildOutputs();
+        };
+
+        document.getElementById(`subfile-${st.key}`).addEventListener("change", (e) => {
+          handleSlotUpload(st.key, e.target.files);
+          e.target.value = "";
+        });
+
+        const thumbsWrap = document.getElementById(`thumbs-${st.key}`);
+        frames.forEach((fr, idx) => {
+          const tb = document.createElement("div");
+          tb.className = "thumb";
+          const cv = document.createElement("canvas");
+          cv.width = 56; cv.height = 56;
+          const tctx = cv.getContext("2d");
+          const sc = Math.min(50 / Math.max(1, fr.w), 50 / Math.max(1, fr.h));
+          const dw = fr.w * sc, dh = fr.h * sc;
+          tctx.save(); tctx.translate(28, 28);
+          if (fr.flip) tctx.scale(-1, 1);
+          tctx.drawImage(fr.canvas, -dw / 2, -dh / 2, dw, dh);
+          tctx.restore();
+
+          const row = document.createElement("div");
+          row.className = "thumb-row-ctrl";
+          const lbl = document.createElement("span"); lbl.textContent = `#${idx + 1}`;
+          const mBtn = document.createElement("button"); mBtn.className = "mini-btn"; mBtn.textContent = "⇄";
+          mBtn.onclick = () => { fr.flip = !fr.flip; renderSlotsUI(); rebuildOutputs(); };
+          const dBtn = document.createElement("button"); dBtn.className = "mini-btn del"; dBtn.textContent = "✕";
+          dBtn.onclick = () => {
+            slotFrames[st.key].splice(idx, 1);
+            renderSlotsUI(); rebuildOutputs();
+          };
+          row.append(lbl, mBtn, dBtn);
+          tb.append(cv, row);
+          thumbsWrap.appendChild(tb);
+        });
+      });
+    }
+
+    function getEffectiveAnimMode(slotKey) {
+      if (slotKey === "die") return "sequence";
+      const ov = slotAnimOverride[slotKey];
+      return (!ov || ov === "global") ? document.getElementById("animMode").value : ov;
+    }
+
+    function rebuildOutputs() {
+      allOutputs = [];
+      animTargets = [];
+
+      const unit = getUnitName();
+      const outSize = Number(document.getElementById("hdRes").value);
+      const smoothHD = document.getElementById("smoothHD").checked;
+      const lockScale = document.getElementById("lockScale").checked;
+      const autoMirrorLeft = document.getElementById("autoMirrorLeft").checked;
+      const includeAttack2 = document.getElementById("includeAttack2").checked;
+      const includeDie = document.getElementById("includeDie").checked;
+      const dieAllDirs = document.getElementById("dieAllDirs").checked;
+      const tintUp = document.getElementById("tintUp").checked;
+
+      const globalMetrics = lockScale
+        ? computeGlobalMetrics([slotFrames.idle, slotFrames.run, slotFrames.attack1])
+        : null;
+
+      SLOTS.forEach(st => {
+        const dirWrap = document.getElementById(`dirs-${st.key}`);
+        if (!dirWrap) return;
+        dirWrap.innerHTML = "";
+
+        if (st.key === "attack2" && !includeAttack2) return;
+        if (st.key === "die" && !includeDie) return;
+
+        let multi = multiDirBank[st.key] || null;
+        if (st.key === "attack2" && !multi && multiDirBank.attack1) multi = multiDirBank.attack1;
+
+        let frames = slotFrames[st.key];
+        if (st.key === "attack2" && frames.length === 0 && slotFrames.attack1.length > 0) {
+          frames = slotFrames.attack1;
+        }
+
+        if (!multi && frames.length === 0) return;
+
+        // Kunci skala & posisi kaki lintas ke-4 arah saat pakai sheet multi-arah
+        const multiMetrics = (multi && lockScale)
+          ? computeGlobalMetrics([multi.down, multi.right, multi.left, multi.up])
+          : null;
+
+        const effMode = getEffectiveAnimMode(st.key);
+
+        const seqPreviewFrames = multi ? (multi.right.length ? multi.right : multi.down) : frames;
+        const bigStrip = buildSequenceStrip(seqPreviewFrames, outSize, smoothHD, {
+          lockScale,
+          globalMetrics: st.key === "die" ? null : (multiMetrics || globalMetrics),
+          useRelativeY: st.key === "die",
+          addBounce: effMode === "hybrid" && st.key === "run"
+        });
+        const bigCv = document.getElementById(`biganim-${st.key}`);
+        if (bigCv) {
+          bigCv.width = outSize; bigCv.height = outSize;
+          animTargets.push({
+            strip: bigStrip.canvas, target: bigCv, frameSize: outSize,
+            count: bigStrip.count, speedMul: st.key === "die" ? 0.65 : 1
+          });
+        }
+
+        const dirsToExport = (st.key === "die" && !dieAllDirs)
+          ? [{ dir: "down", label: "Mati (1 File)" }]
+          : DIR_LIST;
+
+        dirsToExport.forEach(d => {
+          const isRealMulti = Boolean(multi && multi[d.dir] && multi[d.dir].length > 0);
+          let dirFrames = isRealMulti ? multi[d.dir] : frames;
+          let flipX = false;
+
+          if (isRealMulti) {
+            if (d.dir === "left" && autoMirrorLeft && multi.right && multi.right.length > 0) {
+              dirFrames = multi.right;
+              flipX = true;
+            }
+          } else if (st.key !== "die") {
+            const cfg = dirMap[st.key][d.dir];
+            if (d.dir === "left" && autoMirrorLeft) flipX = true;
+            else flipX = cfg.flip;
+          }
+
+          const tintDark = (d.dir === "up" && !isRealMulti && st.key !== "die" && tintUp);
+
+          let built;
+          if (effMode === "single" && st.key !== "die") {
+            const cfg = dirMap[st.key][d.dir];
+            cfg.idx = clamp(cfg.idx, 0, dirFrames.length - 1);
+            built = buildSinglePoseStrip(dirFrames[cfg.idx], st.key, flipX, outSize, smoothHD, tintDark);
+          } else {
+            built = buildSequenceStrip(dirFrames, outSize, smoothHD, {
+              lockScale,
+              globalMetrics: st.key === "die" ? null : (isRealMulti ? multiMetrics : globalMetrics),
+              useRelativeY: st.key === "die",
+              flipX,
+              tintDark,
+              addBounce: effMode === "hybrid" && st.key === "run"
+            });
+          }
+
+          const fileName = `${st.key}_${d.dir}.png`;
+          const zipPath = `${unit}/${st.key}/${fileName}`;
+          allOutputs.push({
+            zipPath, fileName, canvas: built.canvas,
+            w: built.canvas.width, h: built.canvas.height, count: built.count
+          });
+
+          const dc = document.createElement("div");
+          dc.className = "dir-card";
+          const tagTxt = isRealMulti ? `${d.label} ★ ${built.count}f` : `${d.label} (${built.count}f)`;
+          dc.innerHTML = `<div class="dir-top"><span class="dir-name">${fileName}</span><span style="color:${isRealMulti ? "#81d4fa" : "#a5d6a7"};">${tagTxt}</span></div>`;
+
+          if (st.key !== "die" && !isRealMulti) {
+            const cfg = dirMap[st.key][d.dir];
+            const pick = document.createElement("div");
+            pick.className = "dir-pick";
+            if (effMode === "single") {
+              const sel = document.createElement("select");
+              dirFrames.forEach((_, idx) => {
+                const op = document.createElement("option");
+                op.value = String(idx);
+                op.textContent = `Pose #${idx + 1}`;
+                if (idx === cfg.idx) op.selected = true;
+                sel.appendChild(op);
+              });
+              sel.onchange = (e) => { cfg.idx = Number(e.target.value); rebuildOutputs(); };
+              pick.appendChild(sel);
+            } else {
+              const info = document.createElement("span");
+              info.style.cssText = "color:#bcaaa4;flex:1;";
+              info.textContent = `${built.canvas.width}×${built.canvas.height} px`;
+              pick.appendChild(info);
+            }
+            const mLbl = document.createElement("label");
+            const mChk = document.createElement("input");
+            mChk.type = "checkbox";
+            mChk.checked = flipX;
+            mChk.disabled = (d.dir === "left" && autoMirrorLeft);
+            mChk.onchange = (e) => { cfg.flip = e.target.checked; rebuildOutputs(); };
+            mLbl.append(mChk, document.createTextNode("Cermin"));
+            pick.appendChild(mLbl);
+            dc.appendChild(pick);
+          }
+
+          const row = document.createElement("div");
+          row.className = "dir-anim-row";
+          const ac = document.createElement("canvas");
+          ac.width = outSize; ac.height = outSize; ac.className = "dir-anim-cv";
+          animTargets.push({
+            strip: built.canvas, target: ac, frameSize: outSize,
+            count: built.count, speedMul: st.key === "die" ? 0.65 : 1
+          });
+          const sc = document.createElement("canvas");
+          sc.width = built.canvas.width; sc.height = built.canvas.height; sc.className = "dir-strip-cv";
+          sc.getContext("2d").drawImage(built.canvas, 0, 0);
+          row.append(ac, sc);
+          dc.appendChild(row);
+          dirWrap.appendChild(dc);
+        });
+      });
+
+      const zipBtn = document.getElementById("zipBtn");
+      zipBtn.disabled = allOutputs.length === 0;
+      zipBtn.textContent = allOutputs.length > 0
+        ? `📦 Unduh ${unit}.zip (${allOutputs.length} File PNG)`
+        : "📦 Unduh Semua (.ZIP)";
+
+      document.getElementById("zipTree").textContent = allOutputs.length > 0
+        ? `📦 ${unit}.zip\n` + allOutputs.map(o => `  └─ ${o.zipPath}  [${o.w}×${o.h} • ${o.count}f]`).join("\n")
+        : "(Belum ada file output)";
+    }
+
+    // -------------------------------------------------
+    // 7. LOOP ANIMASI PRATINJAU
+    // -------------------------------------------------
+    function animLoop(ts) {
+      if (!lastRaf) lastRaf = ts;
+      const dt = ts - lastRaf; lastRaf = ts;
+      if (animPlaying && animTargets.length > 0) {
+        const fps = Number(document.getElementById("fpsRange").value) || 10;
+        accMs += dt;
+        const stepMs = 1000 / fps;
+        if (accMs >= stepMs) {
+          accMs %= stepMs;
+          animTick++;
+          const smoothHD = document.getElementById("smoothHD").checked;
+          animTargets.forEach(t => {
+            const idx = Math.floor(animTick * (t.speedMul || 1)) % Math.max(1, t.count);
+            const ctx = t.target.getContext("2d");
+            ctx.imageSmoothingEnabled = smoothHD;
+            if (smoothHD) ctx.imageSmoothingQuality = "high";
+            ctx.clearRect(0, 0, t.frameSize, t.frameSize);
+            ctx.drawImage(t.strip, idx * t.frameSize, 0, t.frameSize, t.frameSize, 0, 0, t.frameSize, t.frameSize);
+          });
+        }
+      }
+      requestAnimationFrame(animLoop);
+    }
+    requestAnimationFrame(animLoop);
+
+    // -------------------------------------------------
+    // 8. ZIP BUILDER OFFLINE (METODE STORE)
+    // -------------------------------------------------
+    const CRC_TABLE = (() => {
+      const tb = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        tb[i] = c;
+      }
+      return tb;
+    })();
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    async function downloadZip() {
+      if (allOutputs.length === 0) return;
+      const btn = document.getElementById("zipBtn");
+      const old = btn.textContent;
+      btn.disabled = true; btn.textContent = "⏳ Mengemas ZIP...";
+      try {
+        const enc = new TextEncoder();
+        const d = new Date();
+        const dosTime = ((d.getHours() & 0x1F) << 11) | ((d.getMinutes() & 0x3F) << 5) | ((d.getSeconds() >> 1) & 0x1F);
+        const dosDate = (((Math.max(1980, d.getFullYear()) - 1980) & 0x7F) << 9) | (((d.getMonth() + 1) & 0x0F) << 5) | (d.getDate() & 0x1F);
+        const parts = [], central = [];
+        let offset = 0;
+
+        for (const item of allOutputs) {
+          const png = await new Promise(res =>
+            item.canvas.toBlob(b => b.arrayBuffer().then(buf => res(new Uint8Array(buf))), "image/png")
+          );
+          const pathB = enc.encode(item.zipPath);
+          const crc = crc32(png), sz = png.length;
+
+          const lfh = new Uint8Array(30 + pathB.length);
+          const ldv = new DataView(lfh.buffer);
+          ldv.setUint32(0, 0x04034b50, true); ldv.setUint16(4, 20, true);
+          ldv.setUint16(6, 0x0800, true); ldv.setUint16(8, 0, true);
+          ldv.setUint16(10, dosTime, true); ldv.setUint16(12, dosDate, true);
+          ldv.setUint32(14, crc, true); ldv.setUint32(18, sz, true); ldv.setUint32(22, sz, true);
+          ldv.setUint16(26, pathB.length, true); ldv.setUint16(28, 0, true);
+          lfh.set(pathB, 30); parts.push(lfh, png);
+
+          const cdh = new Uint8Array(46 + pathB.length);
+          const cdv = new DataView(cdh.buffer);
+          cdv.setUint32(0, 0x02014b50, true); cdv.setUint16(4, 20, true); cdv.setUint16(6, 20, true);
+          cdv.setUint16(8, 0x0800, true); cdv.setUint16(10, 0, true);
+          cdv.setUint16(12, dosTime, true); cdv.setUint16(14, dosDate, true);
+          cdv.setUint32(16, crc, true); cdv.setUint32(20, sz, true); cdv.setUint32(24, sz, true);
+          cdv.setUint16(28, pathB.length, true); cdv.setUint32(42, offset, true);
+          cdh.set(pathB, 46); central.push(cdh);
+          offset += lfh.length + sz;
+        }
+
+        const cdStart = offset;
+        let cdSize = 0;
+        for (const c of central) { parts.push(c); cdSize += c.length; }
+        const eocd = new Uint8Array(22);
+        const edv = new DataView(eocd.buffer);
+        edv.setUint32(0, 0x06054b50, true); edv.setUint16(8, central.length, true);
+        edv.setUint16(10, central.length, true); edv.setUint32(12, cdSize, true); edv.setUint32(16, cdStart, true);
+        parts.push(eocd);
+
+        const blob = new Blob(parts, { type: "application/zip" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.download = `${getUnitName()}.zip`; a.href = url; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      } finally {
+        btn.disabled = false; btn.textContent = old;
+      }
+    }
+
+    updateModeUI();
+    renderSlotsUI();
+  </script>
+</body>
+</html>
