@@ -1,47 +1,283 @@
+// ==========================================
+// KONFIGURASI SKALA, MODE & PRESET
+// ==========================================
 export const SPRITE_SCALE = {
   barbarian: 0.88,
   archerLpc: 0.78
 };
 
+// Preset ukuran karakter & titik jangkar kaki (selaras dengan splitter.html v4.0)
+export const SPRITE_MODE_PRESETS = {
+  // Strip lama yang isinya hampir memenuhi sel (seperti output splitter lama)
+  legacy_tight: {
+    charFill: 0.88,
+    footAnchorY: 0.925,
+    smooth: true,
+    scale: 1.0
+  },
+  // Preset Adventurer 4 arah (pixel art tajam, padding serangan lebar)
+  adventurer_dir4: {
+    charFill: 0.50,
+    footAnchorY: 0.72,
+    smooth: false,
+    scale: 1.0
+  },
+  // Preset Archer Chibi 4 arah v4.0 (HD halus)
+  chibi_dir4: {
+    charFill: 0.56,
+    footAnchorY: 0.76,
+    smooth: true,
+    scale: 1.0
+  },
+  // Preset CoC 5 -> 8 arah v4.0 (HD halus, sw/w/nw otomatis mirror)
+  coc_dir5_iso: {
+    charFill: 0.58,
+    footAnchorY: 0.78,
+    smooth: true,
+    scale: 1.0
+  },
+  // Preset 8 arah penuh v4.0 (native sw/w/nw jika tersedia, fallback mirror)
+  coc_dir8_full: {
+    charFill: 0.58,
+    footAnchorY: 0.78,
+    smooth: true,
+    scale: 1.0
+  }
+};
+
 export const UNIT_FOLDERS = ["barbarian", "archer"];
 export const ANIM_STATES = ["idle", "run", "attack1", "attack2", "die"];
 export const ANIM_DIRS = ["down", "left", "right", "up"];
+export const ANIM_DIRS_5 = ["n", "ne", "e", "se", "s"];
+export const ANIM_DIRS_8 = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
 
-const UNIT_SPRITES = {};
+const ANIM_FOLDER_MAP = {
+  idle: "IDLE",
+  run: "RUN",
+  attack1: "ATTACK 1",
+  attack2: "ATTACK 2",
+  die: "DIE"
+};
+
+// Pengaturan per unit — cukup ubah di sini untuk pindah mode 4 arah <-> 5-8 arah
+// Catatan: jika strip lama masih mepet tepi sel, ganti preset ke SPRITE_MODE_PRESETS.legacy_tight
+export const UNIT_SPRITE_CONFIG = {
+  barbarian: {
+    mode: "auto",             // "auto" | "dir4" | "dir5" | "dir8"
+    preferMode: "iso",        // saat mode="auto", utamakan "iso" (5/8 arah) atau "dir4"
+    folderStyle: "standard",  // "standard" (assets/unit/anim/) | "adventurer" (assets/unit/Sprites/ATTACK 1/)
+    loadLooseDir8: false,     // true jika ada PNG lepas *_sw/_w/_nw.png (agar bebas 404 jika belum ada)
+    metricsByMode: {
+      dir4: { ...SPRITE_MODE_PRESETS.chibi_dir4 },
+      dir5: { ...SPRITE_MODE_PRESETS.coc_dir5_iso },
+      dir8: { ...SPRITE_MODE_PRESETS.coc_dir8_full }
+    },
+    animOverrides: {
+      // Contoh jika 1 aksi saja beda format:
+      // attack1: { ...SPRITE_MODE_PRESETS.adventurer_dir4 }
+    }
+  },
+  archer: {
+    mode: "auto",             // "auto" | "dir4" | "dir5" | "dir8"
+    preferMode: "iso",        // ubah ke "dir4" jika aset utama Archer sudah pakai 4 arah
+    folderStyle: "standard",  // ubah ke "adventurer" jika pakai struktur Sprites/ATTACK 1/
+    loadLooseDir8: false,
+    metricsByMode: {
+      dir4: { ...SPRITE_MODE_PRESETS.chibi_dir4 },
+      dir5: { ...SPRITE_MODE_PRESETS.coc_dir5_iso },
+      dir8: { ...SPRITE_MODE_PRESETS.coc_dir8_full }
+    },
+    animOverrides: {
+      // Contoh jika attack1 Archer pakai format Adventurer pixel art:
+      // attack1: { ...SPRITE_MODE_PRESETS.adventurer_dir4 }
+    }
+  }
+};
+
+// Peta 8 arah mata angin -> prioritas native 8 arah lalu 5 arah unik + auto-flip horizontal
+const DIR8_TO_SOURCE = {
+  N:  { key: "n",  flipX: false, fallback4: "up" },
+  NE: { key: "ne", flipX: false, fallback4: "right" },
+  E:  { key: "e",  flipX: false, fallback4: "right" },
+  SE: { key: "se", flipX: false, fallback4: "right" },
+  S:  { key: "s",  flipX: false, fallback4: "down" },
+  SW: { key: "se", flipX: true,  fallback4: "left" },
+  W:  { key: "e",  flipX: true,  fallback4: "left" },
+  NW: { key: "ne", flipX: true,  fallback4: "left" }
+};
+
+// Urutan pencarian isometrik umum (native sw/w/nw dipakai dulu sebelum mirror)
+const ISO_LOOKUP_ORDER = {
+  N:  [{ key: "n",  flipX: false }],
+  NE: [{ key: "ne", flipX: false }],
+  E:  [{ key: "e",  flipX: false }],
+  SE: [{ key: "se", flipX: false }],
+  S:  [{ key: "s",  flipX: false }],
+  SW: [{ key: "sw", flipX: false }, { key: "se", flipX: true }],
+  W:  [{ key: "w",  flipX: false }, { key: "e",  flipX: true }],
+  NW: [{ key: "nw", flipX: false }, { key: "ne", flipX: true }]
+};
+
+// Urutan fallback animasi die (native sw/w/nw dulu, lalu mirror se/ne/e)
+const DIE_FALLBACK_ORDER = {
+  N:  [{ key: "n",  flipX: false }, { key: "ne", flipX: false }, { key: "se", flipX: false }],
+  NE: [{ key: "ne", flipX: false }, { key: "se", flipX: false }],
+  E:  [{ key: "e",  flipX: false }, { key: "se", flipX: false }, { key: "ne", flipX: false }],
+  SE: [{ key: "se", flipX: false }, { key: "ne", flipX: false }],
+  S:  [{ key: "s",  flipX: false }, { key: "se", flipX: false }, { key: "ne", flipX: false }],
+  SW: [{ key: "sw", flipX: false }, { key: "se", flipX: true  }, { key: "ne", flipX: true  }],
+  W:  [{ key: "w",  flipX: false }, { key: "e",  flipX: true  }, { key: "se", flipX: true  }, { key: "ne", flipX: true  }],
+  NW: [{ key: "nw", flipX: false }, { key: "ne", flipX: true  }, { key: "se", flipX: true  }]
+};
+
+const DIR4_FALLBACK_ORDER = {
+  down:  [{ key: "down",  flipX: false }],
+  up:    [{ key: "up",    flipX: false }],
+  right: [{ key: "right", flipX: false }],
+  left:  [{ key: "left",  flipX: false }, { key: "right", flipX: true }]
+};
+
+function isImgReady(img) {
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
+function normalizeAnimName(rawAnim) {
+  const a = String(rawAnim || "idle").toLowerCase();
+  if (a === "walk" || a === "move" || a === "moving") return "run";
+  if (a === "attack") return "attack1";
+  if (a === "death" || a === "dead") return "die";
+  return a;
+}
+
+function normalizeModeName(rawMode) {
+  const m = String(rawMode || "auto").toLowerCase();
+  if (m === "4" || m === "4dir" || m === "dir4") return "dir4";
+  if (m === "5" || m === "5dir" || m === "5to8" || m === "dir5" || m === "dir5_iso") return "dir5";
+  if (m === "8" || m === "8dir" || m === "dir8" || m === "dir8_full" || m === "iso") return "dir8";
+  return "auto";
+}
+
+function ensureUnitConfig(unit) {
+  if (!UNIT_SPRITE_CONFIG[unit]) {
+    UNIT_SPRITE_CONFIG[unit] = {
+      mode: "auto",
+      preferMode: "iso",
+      folderStyle: "standard",
+      loadLooseDir8: false,
+      metricsByMode: {
+        dir4: { ...SPRITE_MODE_PRESETS.chibi_dir4 },
+        dir5: { ...SPRITE_MODE_PRESETS.coc_dir5_iso },
+        dir8: { ...SPRITE_MODE_PRESETS.coc_dir8_full }
+      },
+      animOverrides: {}
+    };
+  }
+  return UNIT_SPRITE_CONFIG[unit];
+}
+
+export function getUnitSpriteConfig(unit) {
+  return ensureUnitConfig(unit);
+}
+
+export function getUnitAnimMetrics(unit, animKey, modeUsed = "dir5") {
+  const cfg = ensureUnitConfig(unit);
+  const modeDefaults = cfg.metricsByMode?.[modeUsed]
+    || (modeUsed === "dir4" ? SPRITE_MODE_PRESETS.chibi_dir4 : SPRITE_MODE_PRESETS.coc_dir5_iso);
+  const override = cfg.animOverrides?.[animKey] || null;
+  return {
+    charFill: override?.charFill ?? modeDefaults.charFill ?? 0.56,
+    footAnchorY: override?.footAnchorY ?? modeDefaults.footAnchorY ?? 0.76,
+    smooth: override?.smooth ?? modeDefaults.smooth ?? true,
+    scale: override?.scale ?? modeDefaults.scale ?? 1.0
+  };
+}
+
+export function setUnitSpriteMode(unit, mode, options = {}) {
+  const cfg = ensureUnitConfig(unit);
+  cfg.mode = normalizeModeName(mode);
+  if (options.preferMode) cfg.preferMode = options.preferMode === "dir4" ? "dir4" : "iso";
+  if (options.folderStyle) cfg.folderStyle = options.folderStyle;
+  return cfg;
+}
+
+export function applySpritePreset(unit, presetName, targetMode = null) {
+  const preset = SPRITE_MODE_PRESETS[presetName];
+  if (!preset) return null;
+  const cfg = ensureUnitConfig(unit);
+  const modes = targetMode
+    ? [normalizeModeName(targetMode)]
+    : ["dir4", "dir5", "dir8"];
+  modes.forEach(m => {
+    if (m === "auto") return;
+    cfg.metricsByMode[m] = { ...preset };
+  });
+  return cfg;
+}
+
+function buildLooseCandidates(unit, anim, dir, folderStyle = "standard") {
+  const candidates = [];
+  if (folderStyle === "adventurer") {
+    const subDir = ANIM_FOLDER_MAP[anim] || anim.toUpperCase();
+    candidates.push(`assets/${unit}/Sprites/${subDir}/${anim}_${dir}.png`);
+  }
+  candidates.push(`assets/${unit}/${anim}/${anim}_${dir}.png`);
+  candidates.push(`assets/${unit}/${anim}_${dir}.png`);
+  return candidates;
+}
+
+function createStripImage(candidates) {
+  const img = new Image();
+  let idx = 0;
+
+  img.onload = () => {
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      img._frameCount = Math.max(1, Math.round(img.naturalWidth / img.naturalHeight));
+      img._fromZip = false;
+      console.log(`[SPRITE] Loaded ${candidates[idx]} (${img.naturalWidth}x${img.naturalHeight}, ${img._frameCount} frame)`);
+    }
+  };
+
+  img.onerror = () => {
+    idx++;
+    if (idx < candidates.length) {
+      img.src = candidates[idx];
+    }
+    // Tanpa console.warn agar Console bersih selama migrasi bertahap 4 arah <-> 5-8 arah
+  };
+
+  img.src = candidates[0];
+  return img;
+}
+
+const UNIT_SPRITES_5 = {}; // menyimpan arah kompas n, ne, e, se, s (+ sw, w, nw jika ada)
+const UNIT_SPRITES = {};   // menyimpan 4 arah down, left, right, up
+
 UNIT_FOLDERS.forEach(unit => {
+  const cfg = ensureUnitConfig(unit);
+  UNIT_SPRITES_5[unit] = {};
   UNIT_SPRITES[unit] = {};
+
+  const looseIsoDirs = (cfg.loadLooseDir8 || cfg.mode === "dir8") ? ANIM_DIRS_8 : ANIM_DIRS_5;
+
   ANIM_STATES.forEach(anim => {
+    UNIT_SPRITES_5[unit][anim] = {};
     UNIT_SPRITES[unit][anim] = {};
-    ANIM_DIRS.forEach(dir => {
-      const img = new Image();
-      const candidates = [
-        `assets/${unit}/${anim}/${anim}_${dir}.png`,
-        `assets/${unit}/${anim}_${dir}.png`
-      ];
-      let idx = 0;
 
-      img.onload = () => {
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-          img._frameCount = Math.max(1, Math.round(img.naturalWidth / img.naturalHeight));
-          console.log(`[SPRITE] Loaded ${candidates[idx]} (${img.naturalWidth}x${img.naturalHeight}, ${img._frameCount} frame)`);
-        }
-      };
+    // Muat strip arah isometrik (5 arah default, atau 8 arah jika loadLooseDir8/mode="dir8")
+    looseIsoDirs.forEach(dIso => {
+      UNIT_SPRITES_5[unit][anim][dIso] = createStripImage(
+        buildLooseCandidates(unit, anim, dIso, cfg.folderStyle)
+      );
+    });
 
-      img.onerror = () => {
-        idx++;
-        if (idx < candidates.length) {
-          img.src = candidates[idx];
-        } else {
-          console.warn(`[SPRITE] Tidak ketemu: ${candidates[0]}`);
-        }
-      };
-
-      img.src = candidates[0];
-      UNIT_SPRITES[unit][anim][dir] = img;
+    // Muat strip 4 arah (down, left, right, up)
+    ANIM_DIRS.forEach(d4 => {
+      UNIT_SPRITES[unit][anim][d4] = createStripImage(
+        buildLooseCandidates(unit, anim, d4, cfg.folderStyle)
+      );
     });
   });
 });
-
 
 // ==========================================
 // PELACAK KESIAPAN ASET
@@ -254,16 +490,16 @@ function sliceCustomCharacterSheet(img, rowConfigs, options = {}) {
 
         // Hapus serpihan teks kecil yang terpisah dari karakter utama
         if (!options.keepSecondaryParts) {
-  for (let p = 0; p < totalPx; p++) {
-    const cid = compId[p];
-    if (cid > 0 && cid !== largestCid) {
-      const b = compBounds[cid];
-      if (b && b.size < largestSize * 0.14) {
-        data[p * 4 + 3] = 0;
-      }
-    }
-  }
-}
+          for (let p = 0; p < totalPx; p++) {
+            const cid = compId[p];
+            if (cid > 0 && cid !== largestCid) {
+              const b = compBounds[cid];
+              if (b && b.size < largestSize * 0.14) {
+                data[p * 4 + 3] = 0;
+              }
+            }
+          }
+        }
 
         cctx.putImageData(imgData, 0, 0);
 
@@ -361,15 +597,15 @@ loadImageCandidates([
   "assets/archer/sheet.png"
 ], (img) => {
   CUSTOM_TROOP_SHEETS.archer = sliceCustomCharacterSheet(
-  img,
-  [
-    { name: "idle",   totalCols: 7, activeCols: 7 },
-    { name: "run",    totalCols: 7, activeCols: 7 },
-    { name: "attack", totalCols: 7, activeCols: 7 },
-    { name: "die",    totalCols: 7, activeCols: 6 }
-  ],
-  { pureBlackBg: true, keepSecondaryParts: true }
-);
+    img,
+    [
+      { name: "idle",   totalCols: 7, activeCols: 7 },
+      { name: "run",    totalCols: 7, activeCols: 7 },
+      { name: "attack", totalCols: 7, activeCols: 7 },
+      { name: "die",    totalCols: 7, activeCols: 6 }
+    ],
+    { pureBlackBg: true, keepSecondaryParts: true }
+  );
 }, true);
 
 // ==========================================
@@ -674,35 +910,192 @@ loadImageCandidates([
 
 export let ARCHER_LPC_ANIMS = null;
 
-export function getReadySprite(unit, anim, dir) {
-  const unitSet = UNIT_SPRITES[unit];
-  if (!unitSet) return null;
+// ==========================================
+// INTERNAL RESOLVER DUAL-MODE (4 ARAH & 5-8 ARAH)
+// ==========================================
+function buildStateOrder(rawAnim, allowDieFallback = false) {
+  const anim = normalizeAnimName(rawAnim);
+  if (anim === "idle") return ["idle", "run"];
+  if (anim === "attack2") return ["attack2", "attack1"];
+  if (anim === "die") return allowDieFallback ? ["die", "idle", "run"] : ["die"];
+  return [anim];
+}
 
-  const fallbacks = [anim];
-  if (anim === "attack2" || anim === "attack") fallbacks.push("attack1");
-  if (anim === "idle") fallbacks.push("run");
+function buildSpriteResult(unit, animKey, img, extra) {
+  const modeUsed = extra.modeUsed;
+  const metrics = getUnitAnimMetrics(unit, animKey, modeUsed);
+  return {
+    img,
+    flipX: Boolean(extra.flipX),
+    srcDir: extra.srcDir,
+    animKey,
+    is5Dir: modeUsed !== "dir4",
+    is4Dir: modeUsed === "dir4",
+    is8DirNative: Boolean(extra.is8DirNative),
+    modeUsed,
+    dirKey: extra.dirKey,
+    frameCount: getStripFrameCount(img),
+    charFill: metrics.charFill,
+    footAnchorY: metrics.footAnchorY,
+    smooth: metrics.smooth,
+    scale: metrics.scale
+  };
+}
 
-  const dirFallbacks = anim === "die" ? [dir, "right", "down"] : [dir];
+function hasAnyNativeLeft8(dirMap) {
+  if (!dirMap) return false;
+  return isImgReady(dirMap.sw) || isImgReady(dirMap.w) || isImgReady(dirMap.nw);
+}
 
-  for (const stateName of fallbacks) {
-    const dirMap = unitSet[stateName];
-    if (!dirMap) continue;
-    for (const d of dirFallbacks) {
-      const img = dirMap[d];
-      if (img && img.complete && img.naturalWidth > 0) return img;
+function resolveFromDir4(unit, stateName, dir4) {
+  const dirMap = UNIT_SPRITES[unit]?.[stateName];
+  if (!dirMap) return null;
+
+  const baseDir = ANIM_DIRS.includes(dir4) ? dir4 : "down";
+  const baseOrder = DIR4_FALLBACK_ORDER[baseDir] || DIR4_FALLBACK_ORDER.down;
+  const candidates = stateName === "die"
+    ? [...baseOrder, { key: "right", flipX: false }, { key: "down", flipX: false }]
+    : baseOrder;
+
+  for (const cand of candidates) {
+    if (isImgReady(dirMap[cand.key])) {
+      return buildSpriteResult(unit, stateName, dirMap[cand.key], {
+        flipX: cand.flipX,
+        srcDir: cand.key,
+        modeUsed: "dir4",
+        is8DirNative: false,
+        dirKey: baseDir
+      });
     }
   }
   return null;
 }
 
-export function getIsoDirection4(dxScreen, dyScreen) {
+function resolveFromIso(unit, stateName, dir8Key) {
+  const dirMap = UNIT_SPRITES_5[unit]?.[stateName];
+  if (!dirMap) return null;
+
+  const order = stateName === "die"
+    ? (DIE_FALLBACK_ORDER[dir8Key] || DIE_FALLBACK_ORDER.SE)
+    : (ISO_LOOKUP_ORDER[dir8Key] || ISO_LOOKUP_ORDER.S);
+
+  const hasLeft8 = hasAnyNativeLeft8(dirMap);
+  const modeUsed = hasLeft8 ? "dir8" : "dir5";
+
+  for (const cand of order) {
+    if (isImgReady(dirMap[cand.key])) {
+      return buildSpriteResult(unit, stateName, dirMap[cand.key], {
+        flipX: cand.flipX,
+        srcDir: cand.key,
+        modeUsed,
+        is8DirNative: modeUsed === "dir8" && !cand.flipX,
+        dirKey: dir8Key
+      });
+    }
+  }
+  return null;
+}
+
+// ==========================================
+// FUNGSI HELPER PUBLIK
+// ==========================================
+
+// Helper 4-arah lama (tetap return Image agar kompatibel 100%)
+export function getReadySprite(unit, anim, dir) {
+  const res = getReadySprite4(unit, anim, dir);
+  return res ? res.img : null;
+}
+
+// Helper 4-arah lengkap (return objek + flipX fallback left <- right + metadata)
+export function getReadySprite4(unit, anim, dir = "down", options = {}) {
+  const stateOrder = buildStateOrder(anim, Boolean(options.allowDieFallback));
+  for (const stateName of stateOrder) {
+    const res = resolveFromDir4(unit, stateName, dir);
+    if (res) return res;
+  }
+  return null;
+}
+
+// Helper 8-arah isometrik (hormati UNIT_SPRITE_CONFIG[unit].mode, native sw/w/nw -> mirror -> fallback 4 arah)
+export function getReadySprite8(unit, anim, dir8 = "S", options = {}) {
+  const dirKey = String(dir8 || "S").toUpperCase();
+  const mapInfo = DIR8_TO_SOURCE[dirKey] || DIR8_TO_SOURCE.S;
+  const cfg = ensureUnitConfig(unit);
+  const modePref = normalizeModeName(options.mode || cfg.mode || "auto");
+  const sourceOrder = modePref === "dir4"
+    ? ["dir4", "iso"]
+    : (modePref === "auto" && cfg.preferMode === "dir4" ? ["dir4", "iso"] : ["iso", "dir4"]);
+
+  const dir4Target = options.dir4 || mapInfo.fallback4;
+  const stateOrder = buildStateOrder(anim, Boolean(options.allowDieFallback));
+
+  for (const stateName of stateOrder) {
+    for (const src of sourceOrder) {
+      const res = src === "dir4"
+        ? resolveFromDir4(unit, stateName, dir4Target)
+        : resolveFromIso(unit, stateName, dirKey);
+      if (res) return res;
+    }
+  }
+
+  return null;
+}
+
+// Helper UTAMA untuk renderer.js — pilih 4 arah (sudut 45°) atau 5-8 arah otomatis per unit/aksi
+export function getReadySpriteAuto(unit, anim, dxScreen = 0, dyScreen = 1, options = {}) {
+  const cfg = ensureUnitConfig(unit);
+  const modePref = normalizeModeName(options.mode || cfg.mode || "auto");
+  const dir4 = options.dir4 || getIsoDirection4(dxScreen, dyScreen, options.fallbackDir4 || "down");
+  const dir8 = options.dir8 || getIsoDirection8(dxScreen, dyScreen, options.fallbackDir8 || "S");
+
+  const sourceOrder = modePref === "dir4"
+    ? ["dir4", "iso"]
+    : (modePref === "auto" && cfg.preferMode === "dir4" ? ["dir4", "iso"] : ["iso", "dir4"]);
+
+  const stateOrder = buildStateOrder(anim, Boolean(options.allowDieFallback));
+
+  for (const stateName of stateOrder) {
+    for (const src of sourceOrder) {
+      const res = src === "dir4"
+        ? resolveFromDir4(unit, stateName, dir4)
+        : resolveFromIso(unit, stateName, dir8);
+      if (res) return res;
+    }
+  }
+
+  return null;
+}
+
+// Diagnostik cepat di Console: console.table(getUnitLoadedInfo("archer"))
+export function getUnitLoadedInfo(unit) {
+  const cfg = ensureUnitConfig(unit);
+  const info = {};
+  ANIM_STATES.forEach(anim => {
+    const d4 = ANIM_DIRS.filter(d => isImgReady(UNIT_SPRITES[unit]?.[anim]?.[d]));
+    const dIso = ANIM_DIRS_8.filter(d => isImgReady(UNIT_SPRITES_5[unit]?.[anim]?.[d]));
+    const hasLeft8 = dIso.some(d => d === "sw" || d === "w" || d === "nw");
+    const sample = UNIT_SPRITES_5[unit]?.[anim]?.[dIso[0]] || UNIT_SPRITES[unit]?.[anim]?.[d4[0]] || null;
+    info[anim] = {
+      configMode: cfg.mode,
+      active: dIso.length > 0 ? (hasLeft8 ? "dir8" : "dir5") : (d4.length > 0 ? "dir4" : "none"),
+      dir4: d4.join(",") || "-",
+      iso: dIso.join(",") || "-",
+      frames: sample ? getStripFrameCount(sample) : 0
+    };
+  });
+  return info;
+}
+
+export function getIsoDirection4(dxScreen, dyScreen, fallback = "down") {
+  if (Math.abs(dxScreen) < 0.0001 && Math.abs(dyScreen) < 0.0001) return fallback;
   if (Math.abs(dxScreen) >= Math.abs(dyScreen)) {
     return dxScreen >= 0 ? "right" : "left";
   }
   return dyScreen >= 0 ? "down" : "up";
 }
 
-export function getIsoDirection8(dxScreen, dyScreen) {
+export function getIsoDirection8(dxScreen, dyScreen, fallback = "S") {
+  if (Math.abs(dxScreen) < 0.0001 && Math.abs(dyScreen) < 0.0001) return fallback;
   const deg = (Math.atan2(dyScreen, dxScreen) * 180) / Math.PI;
   if (deg >= -22.5 && deg < 22.5) return "E";
   if (deg >= 22.5 && deg < 67.5) return "SE";
@@ -790,15 +1183,17 @@ async function loadUnitFromZip(unit) {
       const entryPath = decoder.decode(bytes.subarray(cdOff + 46, cdOff + 46 + nameLen));
       cdOff += 46 + nameLen + extraLen + commentLen;
 
-      if (entryPath.endsWith("/") || compSize === 0) continue;
+      if (entryPath.endsWith("/") || compSize === 0 || entryPath.includes("__MACOSX")) continue;
+
+      const fileName = entryPath.split("/").pop().toLowerCase();
+      if (fileName.startsWith("._")) continue;
 
       if (method !== 0 && method !== 8) {
         console.warn(`[ZIP] Lewati ${entryPath} (method kompresi=${method} tidak didukung)`);
         continue;
       }
 
-      const fileName = entryPath.split("/").pop().toLowerCase();
-      const match = fileName.match(/^(idle|run|attack1|attack2|die)_(down|left|right|up)\.png$/);
+      const match = fileName.match(/^(idle|run|walk|attack1|attack2|attack|die|death)_(n|ne|e|se|s|sw|w|nw|down|left|right|up)\.png$/);
       if (!match) {
         console.warn(`[ZIP] Nama tidak cocok pola: ${entryPath}`);
         continue;
@@ -823,7 +1218,10 @@ async function loadUnitFromZip(unit) {
       }
 
       const blobUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
-      const [, anim, dir] = match;
+      const rawAnim = match[1];
+      const anim = normalizeAnimName(rawAnim);
+      const dir = match[2];
+      const isDir4 = ANIM_DIRS.includes(dir);
 
       const imgTask = new Promise((resolve) => {
         const img = new Image();
@@ -831,8 +1229,16 @@ async function loadUnitFromZip(unit) {
           URL.revokeObjectURL(blobUrl);
           if (img.naturalWidth > 0 && img.naturalHeight > 0) {
             img._frameCount = Math.max(1, Math.round(img.naturalWidth / img.naturalHeight));
-            if (!UNIT_SPRITES[unit][anim]) UNIT_SPRITES[unit][anim] = {};
-            UNIT_SPRITES[unit][anim][dir] = img;
+            img._fromZip = true;
+            const targetBucket = isDir4 ? UNIT_SPRITES : UNIT_SPRITES_5;
+            if (!targetBucket[unit]) targetBucket[unit] = {};
+            if (!targetBucket[unit][anim]) targetBucket[unit][anim] = {};
+            // Jangan timpa attack1_ jika file bernama generik attack_
+            if (rawAnim === "attack" && isImgReady(targetBucket[unit][anim][dir])) {
+              resolve();
+              return;
+            }
+            targetBucket[unit][anim][dir] = img;
             console.log(`[ZIP] Loaded ${unit}/${anim}_${dir} (${img.naturalWidth}x${img.naturalHeight}, ${img._frameCount} frame)`);
           }
           resolve();

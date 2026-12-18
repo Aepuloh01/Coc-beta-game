@@ -1,768 +1,88 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Auto Splitter 16 Sprite (HD + Auto ZIP)</title>
-  <style>
-    body {
-      font-family: sans-serif; background: #1e1b18; color: #fff;
-      padding: 12px; margin: 0; text-align: center;
-    }
-    h2 { color: #ffd54f; margin: 4px 0; font-size: 18px; }
-    .box {
-      background: #2e2622; border: 2px solid #8d6e63;
-      border-radius: 12px; padding: 12px; margin: 10px auto; max-width: 560px;
-    }
-    .controls {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      margin-top: 10px; text-align: left; font-size: 12px;
-    }
-    .ctrl-item {
-      background: #241d19; padding: 6px 8px; border-radius: 8px; border: 1px solid #5d4037;
-    }
-    .ctrl-item label { display: block; color: #ffe082; margin-bottom: 3px; font-weight: bold; }
-    .ctrl-item input[type="range"], .ctrl-item select, .ctrl-item input[type="text"] {
-      width: 100%; box-sizing: border-box;
-    }
-    .ctrl-item input[type="text"] {
-      background: #1a1411; color: #fff; border: 1px solid #8d6e63;
-      border-radius: 5px; padding: 4px 6px; font-size: 12px;
-    }
-    #sheetOverlayCanvas {
-      width: 100%; max-height: 210px; object-fit: contain;
-      background: #111; border: 1px solid #8d6e63; border-radius: 6px;
-      margin-top: 10px; display: none;
-    }
-    button {
-      background: linear-gradient(180deg, #ffca28, #f57f17);
-      border: 2px solid #fff8e1; border-radius: 10px;
-      padding: 10px 14px; font-weight: bold; font-size: 13px;
-      color: #211400; cursor: pointer; margin: 4px 3px;
-    }
-    button.zip-btn {
-      background: linear-gradient(180deg, #66bb6a, #2e7d32);
-      color: #fff; border-color: #c8e6c9; font-size: 14px;
-    }
-    button.sec {
-      background: linear-gradient(180deg, #6d4c41, #4e342e);
-      color: #fff8e1; border-color: #a1887f;
-    }
-    .zip-info {
-      font-size: 11px; color: #c8e6c9; background: rgba(46, 125, 50, 0.22);
-      border: 1px solid #4caf50; border-radius: 8px; padding: 6px 8px;
-      margin-top: 8px; text-align: left; line-height: 1.4;
-    }
-    .grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      margin-top: 12px; text-align: left; max-width: 720px; margin-inline: auto;
-    }
-    .item {
-      background: #3e2723; border: 1px solid #a1887f;
-      border-radius: 8px; padding: 6px; font-size: 11px;
-    }
-    .path-tag {
-      display: block; color: #ffe082; font-size: 10px;
-      font-family: monospace; margin-bottom: 2px; word-break: break-all;
-    }
-    .strip-canvas {
-      width: 100%; height: 48px; object-fit: contain;
-      background: repeating-conic-gradient(#444 0% 25%, #2a2a2a 0% 50%) 50% / 12px 12px;
-      border-radius: 4px; display: block; margin: 4px 0;
-    }
-    .anim-box {
-      display: flex; align-items: center; gap: 6px; margin-top: 4px;
-    }
-    .anim-canvas {
-      width: 54px; height: 54px; flex-shrink: 0;
-      background: repeating-conic-gradient(#444 0% 25%, #2a2a2a 0% 50%) 50% / 10px 10px;
-      border: 1px solid #8d6e63; border-radius: 4px;
-    }
-  </style>
-</head>
-<body>
-  <h2>⚔️ Pemisah Otomatis 16 Sprite (HD + ZIP)</h2>
-  <p style="font-size:12px; color:#d7ccc8; margin:4px 0 8px;">
-    Memotong karakter secara utuh HD dan mengemasnya otomatis ke dalam file ZIP rapi per folder.
-  </p>
-
-  <div class="box">
-    <input type="file" id="fileInput" accept="image/*" />
-
-    <canvas id="sheetOverlayCanvas"></canvas>
-
-    <div class="controls" id="controlsBox" style="display:none;">
-      <div class="ctrl-item">
-        <label>Nama Folder Pasukan:</label>
-        <input type="text" id="troopName" value="barbarian" placeholder="contoh: barbarian / giant" />
-      </div>
-      <div class="ctrl-item">
-        <label>Susunan Folder di ZIP:</label>
-        <select id="zipStructure">
-          <option value="nested" selected>Per Aksi (idle, run, attack1, attack2)</option>
-          <option value="grouped">Gabung Attack (idle, run, attack)</option>
-          <option value="flat">Langsung di Folder Pasukan</option>
-        </select>
-      </div>
-      <div class="ctrl-item">
-        <label>Toleransi Background: <span id="bgTolVal">42</span></label>
-        <input type="range" id="bgTol" min="15" max="90" value="42" />
-      </div>
-      <div class="ctrl-item">
-        <label>Resolusi Output PNG:</label>
-        <select id="hdRes">
-          <option value="256" selected>HD Tajam (256px / frame)</option>
-          <option value="384">Ultra HD (384px / frame)</option>
-          <option value="160">Ringan (160px / frame)</option>
-        </select>
-      </div>
-      <div class="ctrl-item">
-        <label>Arah Depan/Belakang:</label>
-        <select id="dirMode">
-          <option value="auto" selected>Otomatis (Deteksi Wajah)</option>
-          <option value="standard">Standar (Col 4 = Down, Col 0 = Up)</option>
-          <option value="swapped">Terbalik (Col 0 = Down, Col 4 = Up)</option>
-        </select>
-      </div>
-      <div class="ctrl-item">
-        <label>Margin Padding: <span id="padVal">4</span>px</label>
-        <input type="range" id="padPx" min="2" max="12" value="4" />
-      </div>
-    </div>
-
-    <div id="actions" style="display:none; margin-top:10px;">
-      <button class="zip-btn" id="zipDownloadBtn" onclick="downloadZipBundle()">📦 Unduh Semua (.ZIP Tersusun)</button>
-      <button class="sec" id="toggleAnimBtn" onclick="togglePreviewAnim()">⏸️ Jeda</button>
-      <div class="zip-info" id="zipPreviewTree"></div>
-    </div>
-  </div>
-
-  <div id="previewGrid" class="grid"></div>
-
-  <script>
-    const generatedFiles = [];
-    const previewPairs = [];
-    let currentImg = null;
-    let animPlaying = true;
-    let animTick = 0;
-
-    document.getElementById("fileInput").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const img = new Image();
-      img.onload = () => {
-        currentImg = img;
-        document.getElementById("controlsBox").style.display = "grid";
-        processSheet(img);
-      };
-      img.src = URL.createObjectURL(file);
-    });
-
-    ["bgTol", "hdRes", "dirMode", "padPx"].forEach(id => {
-      document.getElementById(id).addEventListener("input", () => {
-        document.getElementById("bgTolVal").textContent = document.getElementById("bgTol").value;
-        document.getElementById("padVal").textContent = document.getElementById("padPx").value;
-        if (currentImg) processSheet(currentImg);
-      });
-    });
-
-    ["troopName", "zipStructure"].forEach(id => {
-      document.getElementById(id).addEventListener("input", () => {
-        updateZipPathsUI();
-      });
-    });
-
-    function togglePreviewAnim() {
-      animPlaying = !animPlaying;
-      document.getElementById("toggleAnimBtn").textContent = animPlaying ? "⏸️ Jeda" : "▶️ Putar";
-    }
-
-    function getCleanTroopName() {
-      const raw = document.getElementById("troopName").value.trim().toLowerCase();
-      return raw.replace(/[^a-z0-9_-]/g, "_") || "barbarian";
-    }
-
-    function buildEntryPath(state, fileName) {
-      const unit = getCleanTroopName();
-      const mode = document.getElementById("zipStructure").value;
-      if (mode === "flat") return `${unit}/${fileName}`;
-      if (mode === "grouped") {
-        const folder = state.startsWith("attack") ? "attack" : state;
-        return `${unit}/${folder}/${fileName}`;
-      }
-      return `${unit}/${state}/${fileName}`;
-    }
-
-    function updateZipPathsUI() {
-      const unit = getCleanTroopName();
-      const mode = document.getElementById("zipStructure").value;
-      const treeBox = document.getElementById("zipPreviewTree");
-      if (mode === "nested") {
-        treeBox.innerHTML = `📁 Isi <strong>${unit}.zip</strong>:<br>
-          <code>${unit}/idle/</code>, <code>${unit}/run/</code>, <code>${unit}/attack1/</code>, <code>${unit}/attack2/</code><br>
-          <span style="color:#ffe082;">Ekstrak langsung ke folder <strong>www/assets/</strong> di game!</span>`;
-      } else if (mode === "grouped") {
-        treeBox.innerHTML = `📁 Isi <strong>${unit}.zip</strong>:<br>
-          <code>${unit}/idle/</code>, <code>${unit}/run/</code>, <code>${unit}/attack/</code>`;
-      } else {
-        treeBox.innerHTML = `📁 Isi <strong>${unit}.zip</strong>:<br>
-          <code>${unit}/idle_down.png</code> ... <code>${unit}/attack2_up.png</code>`;
-      }
-
-      generatedFiles.forEach(f => {
-        f.zipPath = buildEntryPath(f.state, f.name);
-        if (f.pathEl) f.pathEl.textContent = f.zipPath;
-      });
-    }
-
-    // 1. Bersihkan background di seluruh sheet sambil menjaga tepi karakter utuh
-    function buildCleanSheet(img, bgTol) {
-      const W = img.naturalWidth;
-      const H = img.naturalHeight;
-      const c = document.createElement("canvas");
-      c.width = W;
-      c.height = H;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-
-      const imgData = ctx.getImageData(0, 0, W, H);
-      const d = imgData.data;
-      const total = W * H;
-
-      let hasNativeAlpha = false;
-      for (let i = 3; i < d.length; i += 40) {
-        if (d[i] < 20) { hasNativeAlpha = true; break; }
-      }
-      if (hasNativeAlpha) {
-        return { canvas: c, data: d, W, H };
-      }
-
-      const visited = new Uint8Array(total);
-      const q = new Int32Array(total);
-      let head = 0, tail = 0;
-
-      const bgR = d[0], bgG = d[1], bgB = d[2];
-      const isBg = (p) => {
-        const i = p * 4;
-        const r = d[i], g = d[i + 1], b = d[i + 2];
-        const maxC = Math.max(r, g, b);
-        const sat = maxC - Math.min(r, g, b);
-        if (maxC <= Math.min(22, bgTol * 0.5)) return true;
-        const diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-        return maxC < bgTol + 18 && sat < 24 && diff < bgTol * 1.3;
-      };
-
-      for (let x = 0; x < W; x++) {
-        if (isBg(x) && !visited[x]) { visited[x] = 1; q[tail++] = x; }
-        const bot = (H - 1) * W + x;
-        if (isBg(bot) && !visited[bot]) { visited[bot] = 1; q[tail++] = bot; }
-      }
-      for (let y = 0; y < H; y++) {
-        const l = y * W;
-        const r = y * W + (W - 1);
-        if (isBg(l) && !visited[l]) { visited[l] = 1; q[tail++] = l; }
-        if (isBg(r) && !visited[r]) { visited[r] = 1; q[tail++] = r; }
-      }
-
-      while (head < tail) {
-        const p = q[head++];
-        d[p * 4 + 3] = 0;
-        const px = p % W, py = (p - px) / W;
-        if (px > 0 && !visited[p - 1] && isBg(p - 1)) { visited[p - 1] = 1; q[tail++] = p - 1; }
-        if (px < W - 1 && !visited[p + 1] && isBg(p + 1)) { visited[p + 1] = 1; q[tail++] = p + 1; }
-        if (py > 0 && !visited[p - W] && isBg(p - W)) { visited[p - W] = 1; q[tail++] = p - W; }
-        if (py < H - 1 && !visited[p + W] && isBg(p + W)) { visited[p + W] = 1; q[tail++] = p + W; }
-      }
-
-      ctx.putImageData(imgData, 0, 0);
-      return { canvas: c, data: d, W, H };
-    }
-
-    // 2. Deteksi 8 pulau karakter mandiri di tiap baris
-    function detectRowCharacters(sheet, rowIdx, pad) {
-      const { canvas, data, W, H } = sheet;
-      const rowH = H / 4;
-      const y1 = Math.floor(rowIdx * rowH);
-      const y2 = Math.min(H, Math.ceil((rowIdx + 1) * rowH));
-      const rh = y2 - y1;
-      const subTotal = W * rh;
-
-      const compId = new Int32Array(subTotal);
-      const q = new Int32Array(subTotal);
-      const comps = [null];
-
-      for (let y = 0; y < rh; y++) {
-        for (let x = 0; x < W; x++) {
-          const sp = y * W + x;
-          const gp = (y1 + y) * W + x;
-          if (data[gp * 4 + 3] > 28 && compId[sp] === 0) {
-            const id = comps.length;
-            let h = 0, t = 0;
-            let minX = W, maxX = 0, minY = rh, maxY = 0;
-            let sumX = 0, skinScore = 0;
-            compId[sp] = id;
-            q[t++] = sp;
-
-            while (h < t) {
-              const cur = q[h++];
-              const cx = cur % W;
-              const cy = (cur - cx) / W;
-              if (cx < minX) minX = cx;
-              if (cx > maxX) maxX = cx;
-              if (cy < minY) minY = cy;
-              if (cy > maxY) maxY = cy;
-              sumX += cx;
-
-              const gcur = (y1 + cy) * W + cx;
-              const r = data[gcur * 4], g = data[gcur * 4 + 1], b = data[gcur * 4 + 2];
-              if (r > 165 && g > 105 && b < 135 && r > g + 18) skinScore++;
-
-              for (let dy = -1; dy <= 1; dy++) {
-                const ny = cy + dy;
-                if (ny < 0 || ny >= rh) continue;
-                for (let dx = -1; dx <= 1; dx++) {
-                  const nx = cx + dx;
-                  if (nx < 0 || nx >= W) continue;
-                  const np = ny * W + nx;
-                  const gnp = (y1 + ny) * W + nx;
-                  if (compId[np] === 0 && data[gnp * 4 + 3] > 28) {
-                    compId[np] = id;
-                    q[t++] = np;
-                  }
-                }
-              }
-            }
-
-            comps.push({
-              id, area: t,
-              minX, maxX, minY, maxY,
-              w: maxX - minX + 1,
-              h: maxY - minY + 1,
-              centerX: sumX / t,
-              skinScore
-            });
-          }
-        }
-      }
-
-      const valid = comps.slice(1).filter(cp => cp.h >= rh * 0.28 && cp.area >= 90);
-      valid.sort((a, b) => b.area - a.area);
-      let bodies = valid.slice(0, 8).sort((a, b) => a.minX - b.minX);
-
-      while (bodies.length > 0 && bodies.length < 8) {
-        let widestIdx = 0;
-        for (let i = 1; i < bodies.length; i++) {
-          if (bodies[i].w > bodies[widestIdx].w) widestIdx = i;
-        }
-        const target = bodies[widestIdx];
-        if (target.w < W / 11) break;
-
-        const midStart = Math.floor(target.minX + target.w * 0.35);
-        const midEnd = Math.ceil(target.minX + target.w * 0.65);
-        let splitX = Math.floor((target.minX + target.maxX) / 2);
-        let minCol = Infinity;
-
-        for (let x = midStart; x <= midEnd; x++) {
-          let cnt = 0;
-          for (let y = target.minY; y <= target.maxY; y++) {
-            if (data[((y1 + y) * W + x) * 4 + 3] > 28) cnt++;
-          }
-          if (cnt < minCol) { minCol = cnt; splitX = x; }
-        }
-
-        const leftPart = {
-          ...target, maxX: splitX - 1,
-          w: Math.max(4, splitX - target.minX),
-          centerX: (target.minX + splitX - 1) * 0.5
-        };
-        const rightPart = {
-          ...target, minX: splitX + 1,
-          w: Math.max(4, target.maxX - splitX),
-          centerX: (splitX + 1 + target.maxX) * 0.5
-        };
-        bodies.splice(widestIdx, 1, leftPart, rightPart);
-      }
-
-      const avgW = bodies.reduce((s, b) => s + b.w, 0) / Math.max(1, bodies.length);
-      const firstBodyLeft = bodies.length ? bodies[0].minX : 0;
-
-      comps.slice(1).forEach(cp => {
-        if (bodies.includes(cp) || cp.area < 35 || cp.maxX < firstBodyLeft - 6) return;
-        let nearest = null;
-        let bestDist = Infinity;
-        bodies.forEach(b => {
-          if (cp.minY > b.maxY - 3) return;
-          const dist = Math.abs(((cp.minX + cp.maxX) * 0.5) - b.centerX);
-          if (dist < bestDist) { bestDist = dist; nearest = b; }
-        });
-
-        if (nearest && bestDist < avgW * 0.65) {
-          nearest.minX = Math.min(nearest.minX, cp.minX);
-          nearest.maxX = Math.max(nearest.maxX, cp.maxX);
-          nearest.minY = Math.min(nearest.minY, cp.minY);
-          nearest.maxY = Math.max(nearest.maxY, cp.maxY);
-          nearest.w = nearest.maxX - nearest.minX + 1;
-          nearest.h = nearest.maxY - nearest.minY + 1;
-        }
-      });
-
-      if (bodies.length < 8) {
-        bodies = [];
-        const step = W / 8;
-        for (let c = 0; c < 8; c++) {
-          bodies.push({
-            minX: Math.round(c * step),
-            maxX: Math.round((c + 1) * step) - 1,
-            minY: 0, maxY: rh - 1,
-            w: Math.round(step), h: rh,
-            centerX: (c + 0.5) * step, skinScore: 0
-          });
-        }
-      }
-
-      const cells = bodies.slice(0, 8).map(b => {
-        const sx = Math.max(0, b.minX - pad);
-        const sy = Math.max(0, y1 + b.minY - pad);
-        const ex = Math.min(W, b.maxX + 1 + pad);
-        const ey = Math.min(H, y1 + b.maxY + 1 + pad);
-        const sw = Math.max(4, ex - sx);
-        const sh = Math.max(4, ey - sy);
-
-        const cellCanvas = document.createElement("canvas");
-        cellCanvas.width = sw;
-        cellCanvas.height = sh;
-        cellCanvas.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-        return {
-          canvas: cellCanvas, w: sw, h: sh,
-          anchorX: b.centerX - sx, skinScore: b.skinScore,
-          box: { x: sx, y: sy, w: sw, h: sh }
-        };
-      });
-
-      const medianH = [...cells].map(it => it.h).sort((a, b) => a - b)[4] || 40;
-      cells.forEach(it => it.refH = medianH);
-      return cells;
-    }
-
-    function build8FrameStrip(baseCell, animType, altCell, frameSize) {
-      const strip = document.createElement("canvas");
-      strip.width = frameSize * 8;
-      strip.height = frameSize;
-      const ctx = strip.getContext("2d");
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-
-      const refH = Math.max(baseCell.refH || baseCell.h, altCell ? (altCell.refH || altCell.h) : 0);
-      const baseScale = (frameSize * 0.84) / Math.max(16, refH);
-
-      for (let f = 0; f < 8; f++) {
-        const t = f / 8;
-        let src = baseCell;
-        let offsetY = 0;
-        let rot = 0;
-
-        if (animType === "idle") {
-          offsetY = Math.sin(t * Math.PI * 2) * (frameSize * 0.012);
-        } else if (animType === "run") {
-          offsetY = -Math.abs(Math.sin(t * Math.PI * 2)) * (frameSize * 0.055);
-          rot = Math.sin(t * Math.PI * 2) * 0.055;
-        } else if (animType === "attack1") {
-          if (f >= 3 && f <= 5 && altCell) {
-            src = altCell;
-            rot = 0.06;
-          } else if (f < 3) {
-            rot = -0.10 * (f / 2);
-          }
-        } else if (animType === "attack2") {
-          if (f >= 3 && f <= 6 && altCell) {
-            src = altCell;
-            rot = 0.10;
-          } else if (f < 3) {
-            offsetY = -frameSize * 0.05;
-            rot = -0.16;
-          }
-        }
-
-        const scale = Math.min(
-          baseScale,
-          (frameSize * 0.90) / src.w,
-          (frameSize * 0.88) / src.h
-        );
-
-        const dw = src.w * scale;
-        const dh = src.h * scale;
-        const anchorOffsetX = (src.anchorX - src.w * 0.5) * scale;
-        const cellCenterX = f * frameSize + frameSize * 0.5;
-        let drawCenterX = cellCenterX - anchorOffsetX * 0.4;
-
-        const minC = f * frameSize + dw * 0.5 + 4;
-        const maxC = (f + 1) * frameSize - dw * 0.5 - 4;
-        drawCenterX = minC <= maxC ? Math.max(minC, Math.min(maxC, drawCenterX)) : cellCenterX;
-
-        ctx.save();
-        ctx.translate(drawCenterX, frameSize * 0.92 + offsetY);
-        ctx.rotate(rot);
-        ctx.drawImage(src.canvas, -dw * 0.5, -dh, dw, dh);
-        ctx.restore();
-      }
-
-      return strip;
-    }
-
-    function pickFrontAndBackCols(rowCells, dirMode) {
-      if (dirMode === "standard") return { down: 4, up: 0 };
-      if (dirMode === "swapped") return { down: 0, up: 4 };
-      return rowCells[0].skinScore > rowCells[4].skinScore
-        ? { down: 0, up: 4 }
-        : { down: 4, up: 0 };
-    }
-
-    function processSheet(img) {
-      generatedFiles.length = 0;
-      previewPairs.length = 0;
-      const grid = document.getElementById("previewGrid");
-      grid.innerHTML = "";
-
-      const bgTol = Number(document.getElementById("bgTol").value);
-      const frameSize = Number(document.getElementById("hdRes").value);
-      const dirMode = document.getElementById("dirMode").value;
-      const pad = Number(document.getElementById("padPx").value);
-
-      const cleanSheet = buildCleanSheet(img, bgTol);
-      const rows = [0, 1, 2, 3].map(r => detectRowCharacters(cleanSheet, r, pad));
-
-      const ov = document.getElementById("sheetOverlayCanvas");
-      ov.style.display = "block";
-      ov.width = img.naturalWidth;
-      ov.height = img.naturalHeight;
-      const octx = ov.getContext("2d");
-      octx.drawImage(img, 0, 0);
-      octx.strokeStyle = "#00e676";
-      octx.lineWidth = Math.max(2, Math.round(img.naturalWidth / 340));
-      rows.forEach(row => {
-        row.forEach(cell => {
-          octx.strokeRect(cell.box.x, cell.box.y, cell.box.w, cell.box.h);
-        });
-      });
-
-      const idleFB = pickFrontAndBackCols(rows[0], dirMode);
-      const runFB  = pickFrontAndBackCols(rows[1], dirMode);
-      const atkFB  = pickFrontAndBackCols(rows[2], dirMode);
-
-      const dirs = [
-        { name: "down",  idleCol: idleFB.down, runCol: runFB.down, atkCol: atkFB.down },
-        { name: "left",  idleCol: 6,           runCol: 6,          atkCol: 6 },
-        { name: "right", idleCol: 2,           runCol: 2,          atkCol: 2 },
-        { name: "up",    idleCol: idleFB.up,   runCol: runFB.up,   atkCol: atkFB.up }
-      ];
-
-      const states = ["idle", "run", "attack1", "attack2"];
-
-      states.forEach(st => {
-        dirs.forEach(d => {
-          const idleCell = rows[0][d.idleCol];
-          const runCell  = rows[1][d.runCol];
-          const atkCell  = rows[2][d.atkCol];
-
-          let stripCanvas;
-          if (st === "idle") stripCanvas = build8FrameStrip(idleCell, "idle", null, frameSize);
-          else if (st === "run") stripCanvas = build8FrameStrip(runCell, "run", null, frameSize);
-          else if (st === "attack1") stripCanvas = build8FrameStrip(idleCell, "attack1", atkCell, frameSize);
-          else stripCanvas = build8FrameStrip(idleCell, "attack2", atkCell, frameSize);
-
-          stripCanvas.className = "strip-canvas";
-          const fileName = `${st}_${d.name}.png`;
-          const zipPath = buildEntryPath(st, fileName);
-
-          const card = document.createElement("div");
-          card.className = "item";
-
-          const pathEl = document.createElement("span");
-          pathEl.className = "path-tag";
-          pathEl.textContent = zipPath;
-          card.appendChild(pathEl);
-
-          generatedFiles.push({ state: st, name: fileName, zipPath, canvas: stripCanvas, pathEl });
-          card.appendChild(stripCanvas);
-
-          const animBox = document.createElement("div");
-          animBox.className = "anim-box";
-
-          const animCanvas = document.createElement("canvas");
-          animCanvas.width = frameSize;
-          animCanvas.height = frameSize;
-          animCanvas.className = "anim-canvas";
-          previewPairs.push({ strip: stripCanvas, target: animCanvas, frameSize });
-
-          const btn = document.createElement("button");
-          btn.style.cssText = "padding:6px 8px; font-size:11px; flex:1;";
-          btn.textContent = "⬇️ Unduh PNG";
-          btn.onclick = () => triggerDownload(fileName, stripCanvas);
-
-          animBox.appendChild(animCanvas);
-          animBox.appendChild(btn);
-          card.appendChild(animBox);
-          grid.appendChild(card);
-        });
-      });
-
-      updateZipPathsUI();
-      document.getElementById("actions").style.display = "block";
-    }
-
-    setInterval(() => {
-      if (!animPlaying || previewPairs.length === 0) return;
-      animTick = (animTick + 1) % 8;
-      previewPairs.forEach(p => {
-        const ctx = p.target.getContext("2d");
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.clearRect(0, 0, p.frameSize, p.frameSize);
-        ctx.drawImage(
-          p.strip,
-          animTick * p.frameSize, 0, p.frameSize, p.frameSize,
-          0, 0, p.frameSize, p.frameSize
-        );
-      });
-    }, 110);
-
-    function triggerDownload(name, canvas) {
-      const a = document.createElement("a");
-      a.download = name;
-      a.href = canvas.toDataURL("image/png");
-      a.click();
-    }
-
-    // --- Pembuat File ZIP Bawaan (100% Offline Tanpa CDN) ---
-    const CRC32_TABLE = (() => {
-      const table = new Uint32Array(256);
-      for (let i = 0; i < 256; i++) {
-        let c = i;
-        for (let k = 0; k < 8; k++) {
-          c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-        }
-        table[i] = c;
-      }
-      return table;
-    })();
-
-    function calcCrc32(bytes) {
-      let crc = 0xFFFFFFFF;
-      for (let i = 0; i < bytes.length; i++) {
-        crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
-      }
-      return (crc ^ 0xFFFFFFFF) >>> 0;
-    }
-
-    function getDosDateTime() {
-      const d = new Date();
-      const dosTime = ((d.getHours() & 0x1F) << 11) | ((d.getMinutes() & 0x3F) << 5) | ((d.getSeconds() >> 1) & 0x1F);
-      const dosDate = (((Math.max(1980, d.getFullYear()) - 1980) & 0x7F) << 9) | (((d.getMonth() + 1) & 0x0F) << 5) | (d.getDate() & 0x1F);
-      return { dosTime, dosDate };
-    }
-
-    async function downloadZipBundle() {
-      if (generatedFiles.length === 0) return;
-      const btn = document.getElementById("zipDownloadBtn");
-      const oldLabel = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "⏳ Menyusun Folder & ZIP...";
-
-      try {
-        const encoder = new TextEncoder();
-        const { dosTime, dosDate } = getDosDateTime();
-        const parts = [];
-        const centralHeaders = [];
-        let offset = 0;
-
-        for (const item of generatedFiles) {
-          const pngBytes = await new Promise((resolve) => {
-            item.canvas.toBlob((blob) => {
-              blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf)));
-            }, "image/png");
-          });
-
-          const pathBytes = encoder.encode(item.zipPath);
-          const crc = calcCrc32(pngBytes);
-          const size = pngBytes.length;
-
-          // Local File Header (30 byte + nama file)
-          const lfh = new Uint8Array(30 + pathBytes.length);
-          const ldv = new DataView(lfh.buffer);
-          ldv.setUint32(0, 0x04034b50, true);
-          ldv.setUint16(4, 20, true);
-          ldv.setUint16(6, 0x0800, true);
-          ldv.setUint16(8, 0, true);
-          ldv.setUint16(10, dosTime, true);
-          ldv.setUint16(12, dosDate, true);
-          ldv.setUint32(14, crc, true);
-          ldv.setUint32(18, size, true);
-          ldv.setUint32(22, size, true);
-          ldv.setUint16(26, pathBytes.length, true);
-          ldv.setUint16(28, 0, true);
-          lfh.set(pathBytes, 30);
-
-          parts.push(lfh, pngBytes);
-
-          // Central Directory Header (46 byte + nama file)
-          const cdh = new Uint8Array(46 + pathBytes.length);
-          const cdv = new DataView(cdh.buffer);
-          cdv.setUint32(0, 0x02014b50, true);
-          cdv.setUint16(4, 20, true);
-          cdv.setUint16(6, 20, true);
-          cdv.setUint16(8, 0x0800, true);
-          cdv.setUint16(10, 0, true);
-          cdv.setUint16(12, dosTime, true);
-          cdv.setUint16(14, dosDate, true);
-          cdv.setUint32(16, crc, true);
-          cdv.setUint32(20, size, true);
-          cdv.setUint32(24, size, true);
-          cdv.setUint16(28, pathBytes.length, true);
-          cdv.setUint16(30, 0, true);
-          cdv.setUint16(32, 0, true);
-          cdv.setUint16(34, 0, true);
-          cdv.setUint16(36, 0, true);
-          cdv.setUint32(38, 0, true);
-          cdv.setUint32(42, offset, true);
-          cdh.set(pathBytes, 46);
-
-          centralHeaders.push(cdh);
-          offset += lfh.length + size;
-        }
-
-        const cdStart = offset;
-        let cdSize = 0;
-        for (const cdh of centralHeaders) {
-          parts.push(cdh);
-          cdSize += cdh.length;
-        }
-
-        // End of Central Directory Record (22 byte)
-        const eocd = new Uint8Array(22);
-        const edv = new DataView(eocd.buffer);
-        edv.setUint32(0, 0x06054b50, true);
-        edv.setUint16(4, 0, true);
-        edv.setUint16(6, 0, true);
-        edv.setUint16(8, centralHeaders.length, true);
-        edv.setUint16(10, centralHeaders.length, true);
-        edv.setUint32(12, cdSize, true);
-        edv.setUint32(16, cdStart, true);
-        edv.setUint16(20, 0, true);
-        parts.push(eocd);
-
-        const zipBlob = new Blob(parts, { type: "application/zip" });
-        const url = URL.createObjectURL(zipBlob);
-        const a = document.createElement("a");
-        a.download = `${getCleanTroopName()}.zip`;
-        a.href = url;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = oldLabel;
-      }
-    }
-  </script>
-</body>
-</html>
+2D top-down isometric pixel art game sprite sheet of a single cute chibi female archer character performing a subtle breathing idle animation, matching the exact layout, proportions, generous transparent-style spacing, and clean crisp pixel art style of a retro RPG hero sprite sheet.
+
+CHARACTER DESIGN (keep identical across every single frame):
+Compact chibi fantasy archer with bright magenta-pink bob hair and ponytail, olive-green hooded cloak and green tunic dress, brown leather belt and boots, holding a golden-brown wooden recurve bow. Crisp dark outlines, clean readable pixel clusters, consistent height and head-to-body ratio in every cell.
+
+STRICT GRID & PADDING RULES:
+- Exact 4 rows x 8 columns grid (32 equal square cells total, 2:1 aspect ratio, e.g. 2048x1024 px).
+- Solid flat pure black background (#000000) ONLY — no green screen, no magenta background, no checkerboard, no white grid lines, no boxes, no borders, no floor, no ground shadows, no text, no numbers, and no row labels anywhere.
+- Generous empty padding inside EVERY square cell: the character body fills only about 45% to 50% of the cell height, centered horizontally with feet locked at the exact same baseline (around 72% from the top of each cell). No body part or bow tip may ever touch or cross into a neighboring cell.
+
+ROW DIRECTION ORDER (top to bottom):
+- Row 1 (DOWN): Facing straight toward the camera (front view).
+- Row 2 (RIGHT): Facing strictly right (3/4 side view pointing right).
+- Row 3 (LEFT): Facing strictly left (3/4 side view pointing left).
+- Row 4 (UP): Facing straight away from the camera (back view, showing back of pink hair and green cloak).
+
+8-FRAME IDLE TIMING (left to right in every row — smooth looping breathing cycle):
+- Frame 1: Neutral standing idle pose facing the row direction, bow resting comfortably at side/back, feet planted firmly.
+- Frame 2: Very subtle chest inhale — head, shoulders, and ponytail rise by 1–2 pixels; feet stay locked.
+- Frame 3: Slightly fuller inhale — cloak hem shifts gently outward, bow held steady at side.
+- Frame 4: Peak gentle inhale — shoulders and hair at highest subtle point (only 2 pixels higher than Frame 1).
+- Frame 5: Beginning gentle exhale — shoulders and head lower back down slightly.
+- Frame 6: Mid exhale — cloak and ponytail settle smoothly downward, calm steady stance.
+- Frame 7: Relaxed low point of breathing — very slight dip of shoulders/bow hand, feet completely stationary.
+- Frame 8: Return cleanly to neutral standing pose matching Frame 1, facing the exact same row direction (never flip or turn around in Frame 8!).
+
+Clean crisp edges, consistent pixel density, uniform lighting, zero extra characters, zero floating debris, zero overlapping frames.
+
+
+run
+
+2D top-down isometric pixel art game sprite sheet of a single cute chibi female archer character performing a smooth looping run cycle animation, matching the exact layout, proportions, generous transparent-style spacing, and clean crisp pixel art style of a retro RPG hero sprite sheet.
+
+CHARACTER DESIGN (keep identical across every single frame):
+Compact chibi fantasy archer with bright magenta-pink bob hair and ponytail, olive-green hooded cloak and green tunic dress, brown leather belt and boots, holding a golden-brown wooden recurve bow. Crisp dark outlines, clean readable pixel clusters, consistent height and head-to-body ratio in every cell.
+
+STRICT GRID & PADDING RULES:
+- Exact 4 rows x 8 columns grid (32 equal square cells total, 2:1 aspect ratio, e.g. 2048x1024 px).
+- Solid flat pure black background (#000000) ONLY — no green screen, no magenta background, no checkerboard, no white grid lines, no boxes, no borders, no floor, no ground shadows, no text, no numbers, and no row labels anywhere.
+- Generous empty padding inside EVERY square cell: the character body fills only about 45% to 50% of the cell height, centered horizontally with feet aligned around the same baseline (around 72% from the top of each cell). No body part, cloak edge, or bow tip may ever touch or cross into a neighboring cell.
+
+ROW DIRECTION ORDER (top to bottom):
+- Row 1 (DOWN): Running straight toward the camera (front view).
+- Row 2 (RIGHT): Running strictly right (3/4 side view pointing right).
+- Row 3 (LEFT): Running strictly left (3/4 side view pointing left).
+- Row 4 (UP): Running straight away from the camera (back view, showing back of pink hair and flowing green cloak).
+
+8-FRAME RUN TIMING (left to right in every row — smooth looping stride):
+- Frame 1: Contact pose — left leg forward, right leg back, slight forward lean, bow held at ready across side, cloak lifting slightly.
+- Frame 2: Down/passing dip — knees bent absorbing weight, head at lowest point of stride, ponytail bouncing down.
+- Frame 3: Passing pose — legs crossing close beneath body, body rising slightly.
+- Frame 4: Push-off/airborne — right leg driving forward, left leg kicking back, slight upward bob, cloak trailing behind.
+- Frame 5: Opposite contact pose — right leg forward, left leg back, opposite arm swing mirroring Frame 1.
+- Frame 6: Opposite down/passing dip — knees bent, body lowest, ponytail bouncing.
+- Frame 7: Opposite passing pose — legs crossing smoothly beneath body, body rising.
+- Frame 8: Opposite push-off/airborne — left leg driving forward, right leg kicking back, cloak trailing, seamlessly looping back to Frame 1 while facing the exact same row direction (never flip or turn around in Frame 8!).
+
+Clean crisp edges, consistent pixel density, uniform lighting, zero extra characters, zero floating debris, zero overlapping frames.
+
+
+die 
+2D top-down isometric pixel art game sprite sheet of a single cute chibi female archer character performing a defeat/death collapse animation, matching the exact layout, proportions, generous transparent-style spacing, and clean crisp pixel art style of a retro RPG hero sprite sheet.
+
+CHARACTER DESIGN (keep identical across every single frame):
+Compact chibi fantasy archer with bright magenta-pink bob hair and ponytail, olive-green hooded cloak and green tunic dress, brown leather belt and boots, holding a golden-brown wooden recurve bow. Crisp dark outlines, clean readable pixel clusters, consistent height and head-to-body ratio in every cell.
+
+STRICT GRID & PADDING RULES:
+- Exact 4 rows x 8 columns grid (32 equal square cells total, 2:1 aspect ratio, e.g. 2048x1024 px).
+- Solid flat pure black background (#000000) ONLY — no green screen, no magenta background, no checkerboard, no white grid lines, no boxes, no borders, no floor, no ground shadows, no text, no numbers, and no row labels anywhere.
+- Generous empty padding inside EVERY square cell: the character body fills only about 45% to 50% of the cell height when standing, centered horizontally with feet/body resting around the same baseline (around 72% from the top of each cell). No body part, bow, or cloak edge may ever touch or cross into a neighboring cell.
+
+ROW DIRECTION ORDER (top to bottom):
+- Row 1 (DOWN): Facing straight toward the camera (front view), collapsing forward/sideways.
+- Row 2 (RIGHT): Facing strictly right (3/4 side view pointing right), collapsing.
+- Row 3 (LEFT): Facing strictly left (3/4 side view pointing left), collapsing.
+- Row 4 (UP): Facing straight away from the camera (back view, showing back of pink hair and green cloak), collapsing.
+
+8-FRAME DEATH TIMING (left to right in every row — progressive collapse to still):
+- Frame 1: Hit recoil — startled stance, leaning back slightly, eyes squeezed shut, bow hand jolted upward.
+- Frame 2: Losing balance — knees buckling, body tilting sharply, ponytail flying slightly.
+- Frame 3: Falling to one knee — torso dropping lower, bow slipping lower toward the ground.
+- Frame 4: Collapsing downward — hips and one hand dropping toward the baseline, cloak billowing outward.
+- Frame 5: Impact flat on the ground — lying fully down along the baseline with bow resting beside her.
+- Frame 6: Slight bounce/settle — cloak and ponytail settling flat against the body.
+- Frame 7: Completely still defeated pose lying flat on the baseline, eyes closed.
+- Frame 8: Identical completely still defeated pose lying flat on the baseline facing the exact same row direction (never stand back up or disappear in Frame 8!).
+
+Clean crisp edges, consistent pixel density, uniform lighting, zero blood, zero extra characters, zero floating debris, zero overlapping frames.

@@ -7,7 +7,7 @@ import {
   BUILDING_LEVEL_SPRITES,
   CUSTOM_TROOP_SHEETS,
   SPRITE_SCALE,
-  getReadySprite,
+  getReadySpriteAuto,
   getStripFrameCount,
   getIsoDirection4,
   getIsoDirection8
@@ -24,21 +24,22 @@ const BG_CALIBRATION = {
   spanV: 0.830
 };
 
-// Ubah ke true HANYA jika ada file PNG tertentu yang gambarnya sendiri terbalik kiri/kanan
+// Sakelar darurat: ubah ke true HANYA jika gambar sumber tertentu terbalik kiri/kanan.
+// Untuk sistem 5 arah, membalik "ne"/"e"/"se" otomatis memperbaiki pasangan cerminnya ("nw"/"w"/"sw").
 const STRIP_FLIP_FIX = {
   archer: {
-    idle:    { down: false, left: false, right: false, up: false },
-    run:     { down: false, left: false, right: false, up: false },
-    attack1: { down: false, left: false, right: false, up: false },
-    attack2: { down: false, left: false, right: false, up: false },
-    die:     { down: false, left: false, right: false, up: false }
+    idle:    { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    run:     { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    attack1: { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    attack2: { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    die:     { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false }
   },
   barbarian: {
-    idle:    { down: false, left: false, right: false, up: false },
-    run:     { down: false, left: false, right: false, up: false },
-    attack1: { down: false, left: false, right: false, up: false },
-    attack2: { down: false, left: false, right: false, up: false },
-    die:     { down: false, left: false, right: false, up: false }
+    idle:    { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    run:     { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    attack1: { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    attack2: { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false },
+    die:     { n: false, ne: false, e: false, se: false, s: false, sw: false, w: false, nw: false, down: false, left: false, right: false, up: false }
   }
 };
 
@@ -613,7 +614,7 @@ function drawBuilding3D(b, frameCount, isTargeted) {
 }
 
 // ==========================================
-// BUILDER 3D & KARAKTER (ANIMASI MULUS + ARAH ISOMETRIK AKURAT)
+// BUILDER 3D & KARAKTER (DUAL-MODE: 4 ARAH & 5-8 ARAH)
 // ==========================================
 function drawBuilder3D(b, frameCount) {
   const pos = gridToScreen(b.x, b.y);
@@ -724,7 +725,7 @@ function drawUnitHealthBar(px, topY, hpRatio, scale) {
   ctx.fillRect(px - bw / 2, topY, bw * safeRatio, 3);
 }
 
-// Efek gerak prosedural (idle napas, bobbing lari, 3 fase serang sesuai vektor target, tumbang/fade mati)
+// Efek gerak prosedural (idle napas, bobbing lari, 3 fase serang mengikuti vektor target, tumbang/fade mati)
 function computeProceduralMotion({
   isMoving,
   isAttacking,
@@ -775,14 +776,12 @@ function computeProceduralMotion({
     let push = 0;
 
     if (p < 0.30) {
-      // Fase 1: Anticipation (ancang-ancang menjauh dari target)
       const k = p / 0.30;
       push = -2.8 * k * scale * fxMult;
       tilt = -ax * 0.13 * k * fxMult;
       scaleY = 1 - 0.065 * k * fxMult;
       scaleX = 1 + 0.055 * k * fxMult;
     } else if (p < 0.52) {
-      // Fase 2: Hit / Impact (menerjang tepat ke arah vektor target di layar)
       const k = (p - 0.30) / 0.22;
       push = (-2.8 + 8.6 * k) * scale * fxMult;
       tilt = ax * (-0.13 + 0.31 * k) * fxMult;
@@ -790,7 +789,6 @@ function computeProceduralMotion({
       scaleX = 1 + 0.08 * fxMult;
       scaleY = 1 - 0.055 * fxMult;
     } else {
-      // Fase 3: Recovery (kembali ke posisi siap)
       const e = 1 - (p - 0.52) / 0.48;
       push = 5.8 * e * scale * fxMult;
       tilt = ax * 0.18 * e * fxMult;
@@ -896,7 +894,6 @@ function getTroopRenderState(t) {
   const isMoving = t.hp > 0 && !isAttacking && (st.moveHoldSec > 0 || distFallback);
   const attackMax = t.attackMax || st.seenAttackMax || 32;
 
-  // Saat menyerang atau diam mengunci target, selalu hitung arah hadap di ruang layar isometrik
   if (hasTarget && (isAttacking || (!isMoving && aliveTarget) || (!st.hasScreenDir && aliveTarget))) {
     const pSelf = gridToScreen(t.x, t.y);
     const pTarget = gridToScreen(tgtX, tgtY);
@@ -956,6 +953,7 @@ function drawHumanSprite(
   const isDying = forceDying || deathTimer > 0;
   const isAttacking = !isDying && attackAnim > 0;
   const dirKey = dir4 || "down";
+  const dir8Key = String(dir8 || "S").toUpperCase();
 
   const maxAtk = Math.max(1, attackMax || 32);
   const attackProgress = isAttacking ? Math.min(0.999, Math.max(0, 1 - (attackAnim / maxAtk))) : 0;
@@ -964,27 +962,29 @@ function drawHumanSprite(
 
   if (isDying && deathRatio <= 0.01) return;
 
-  // 1. PRIORITAS UTAMA: Sistem Strip PNG (idle, run, attack1, attack2, die × down, left, right, up)
-  const dieStripImg = isDying ? getReadySprite(type, "die", dirKey) : null;
+  // 1. PRIORITAS UTAMA: Dual-Mode Sprite Engine (4 arah & 5-8 arah otomatis per unit/aksi)
+  const spriteOpts = { dir4: dirKey, dir8: dir8Key };
+  const diePick = isDying ? getReadySpriteAuto(type, "die", aimDirX ?? safeFacing, aimDirY ?? 0, spriteOpts) : null;
   const animStateName = isDying
-    ? (dieStripImg ? "die" : "idle")
+    ? (diePick ? "die" : "idle")
     : (isAttacking ? (currentAttackAnim || "attack1") : (isMoving ? "run" : "idle"));
-  const stripImg = isDying
-    ? (dieStripImg || getReadySprite(type, "idle", dirKey))
-    : getReadySprite(type, animStateName, dirKey);
+  const spritePick = isDying
+    ? (diePick || getReadySpriteAuto(type, "idle", aimDirX ?? safeFacing, aimDirY ?? 0, spriteOpts))
+    : getReadySpriteAuto(type, animStateName, aimDirX ?? safeFacing, aimDirY ?? 0, spriteOpts);
+  const stripImg = spritePick ? spritePick.img : null;
 
   if (stripImg) {
     const rawW = stripImg.naturalWidth || stripImg.width || 0;
     const rawH = stripImg.naturalHeight || stripImg.height || 0;
     if (rawW > 0 && rawH > 0) {
-      const totalFrames = getStripFrameCount(stripImg);
+      const totalFrames = spritePick.frameCount || getStripFrameCount(stripImg);
       const frameW = rawW / totalFrames;
       const frameH = rawH;
       const speedVar = 0.93 + ((Math.abs(Math.floor(safeId) * 17) % 15) / 100);
 
       let frameIdx = 0;
       if (isDying) {
-        frameIdx = dieStripImg
+        frameIdx = diePick
           ? Math.floor(Math.min(0.999, 1 - deathRatio) * totalFrames)
           : 0;
       } else if (isAttacking) {
@@ -995,8 +995,12 @@ function drawHumanSprite(
         frameIdx = Math.floor((animTime * 5.0 * speedVar + safeId * 1.3) % totalFrames);
       }
 
+      // Skala & titik kaki otomatis mengikuti preset (4 arah: 50%/72% atau 56%/76%, 5-8 arah: 58%/78%, lama: 88%/92.5%)
       const mult = type === "archer" ? SPRITE_SCALE.archerLpc : SPRITE_SCALE.barbarian;
-      const drawH = isoMetrics.tw * mult;
+      const bodyH = isoMetrics.tw * mult * (spritePick.scale ?? 1.0);
+      const charFill = Math.max(0.25, Math.min(1.0, spritePick.charFill ?? 0.56));
+      const footAnchorY = Math.max(0.4, Math.min(1.0, spritePick.footAnchorY ?? 0.76));
+      const drawH = bodyH * (0.88 / charFill);
       const drawW = drawH * (frameW / frameH);
 
       const motion = computeProceduralMotion({
@@ -1004,7 +1008,7 @@ function drawHumanSprite(
         isAttacking,
         isDying,
         isSinglePose: totalFrames <= 1,
-        hasRealDieFrames: Boolean(dieStripImg && totalFrames > 1),
+        hasRealDieFrames: Boolean(diePick && totalFrames > 1),
         facing: safeFacing,
         safeId,
         scale,
@@ -1028,14 +1032,19 @@ function drawHumanSprite(
         motion.alpha
       );
 
-      const flipH = Boolean(
+      const flipStateKey = spritePick.animKey || animStateName;
+      const flipDirKey = spritePick.srcDir || dirKey;
+      const manualFlip = Boolean(
         STRIP_FLIP_FIX[type] &&
-        STRIP_FLIP_FIX[type][animStateName] &&
-        STRIP_FLIP_FIX[type][animStateName][dirKey]
+        STRIP_FLIP_FIX[type][flipStateKey] &&
+        STRIP_FLIP_FIX[type][flipStateKey][flipDirKey]
       );
+      const flipH = Boolean(spritePick.flipX) !== manualFlip;
 
       ctx.save();
       ctx.globalAlpha = motion.alpha;
+      ctx.imageSmoothingEnabled = spritePick.smooth !== false;
+      if (spritePick.smooth !== false) ctx.imageSmoothingQuality = "high";
       ctx.translate(pos.x + motion.lungeX, pos.y + motion.bobY + motion.lungeY);
       ctx.rotate(motion.tilt);
       ctx.scale(motion.scaleX, motion.scaleY);
@@ -1045,13 +1054,13 @@ function drawHumanSprite(
       ctx.drawImage(
         stripImg,
         frameIdx * frameW, 0, frameW, frameH,
-        -drawW * 0.5, -drawH * 0.90, drawW, drawH
+        -drawW * 0.5, -drawH * footAnchorY, drawW, drawH
       );
       ctx.filter = "none";
       ctx.restore();
 
       if (!isDying) {
-        drawUnitHealthBar(pos.x, pos.y - drawH * 0.94, hpRatio, scale);
+        drawUnitHealthBar(pos.x, pos.y - bodyH * 0.96, hpRatio, scale);
       }
       return;
     }
@@ -1068,20 +1077,19 @@ function drawHumanSprite(
     let hasRealDieFrames = false;
 
     if (customSheet.is8Dir) {
-      const d8 = dir8 || "S";
       if (isDying && Array.isArray(customSheet.die) && customSheet.die.length > 0) {
         hasRealDieFrames = customSheet.die.length > 1;
         const dieIdx = Math.floor(Math.min(0.999, 1 - deathRatio) * customSheet.die.length);
         cell = customSheet.die[dieIdx];
       } else if (isAttacking && customSheet.attack) {
         isSinglePose = true;
-        cell = customSheet.attack[d8] || customSheet.attack.S;
+        cell = customSheet.attack[dir8Key] || customSheet.attack.S;
       } else if (isMoving && customSheet.run) {
         isSinglePose = true;
-        cell = customSheet.run[d8] || customSheet.run.S;
+        cell = customSheet.run[dir8Key] || customSheet.run.S;
       } else if (customSheet.idle) {
         isSinglePose = true;
-        cell = customSheet.idle[d8] || customSheet.idle.S;
+        cell = customSheet.idle[dir8Key] || customSheet.idle.S;
       }
     } else {
       let frames = Array.isArray(customSheet.idle) ? customSheet.idle : [];
@@ -1190,7 +1198,6 @@ function drawHumanSprite(
   ctx.scale(safeFacing * scale * motion.scaleX, scale * motion.scaleY);
   if (hitFlash > 0 && !isDying) ctx.filter = "brightness(1.8)";
 
-  // Kaki belakang
   ctx.save();
   ctx.translate(-1, -6.5);
   ctx.rotate(-legAngle);
@@ -1198,13 +1205,11 @@ function drawHumanSprite(
   ctx.fillRect(-1.8, 0, 3.6, 6.5);
   ctx.restore();
 
-  // Badan
   ctx.fillStyle = type === "barbarian" ? "#f4b982" : "#43a047";
   ctx.fillRect(-4.2, -16, 8.4, 9.5);
   ctx.fillStyle = "#5d4037";
   ctx.fillRect(-4.4, -8.5, 8.8, 2.5);
 
-  // Kepala & Rambut/Tudung
   ctx.fillStyle = "#f8c794";
   ctx.beginPath();
   ctx.arc(0.4, -19.5, 4.3, 0, Math.PI * 2);
@@ -1221,7 +1226,6 @@ function drawHumanSprite(
     ctx.fill();
   }
 
-  // Senjata (Pedang / Busur)
   ctx.save();
   ctx.translate(2, -12.5);
   const swing = isAttacking ? Math.sin(attackProgress * Math.PI) * 1.6 - 0.5 : 0.1;
@@ -1240,7 +1244,6 @@ function drawHumanSprite(
   }
   ctx.restore();
 
-  // Kaki depan
   ctx.save();
   ctx.translate(1, -6.5);
   ctx.rotate(legAngle);
@@ -1444,7 +1447,6 @@ export function renderScene(frameCount) {
     drawBuilder3D(game.builder, frameCount);
   }
 
-  // Urutkan pasukan berdasarkan kedalaman isometrik (yang tumbang di bawah yang hidup)
   const sortedTroops = [...game.troops].sort((a, b) => {
     const aAlive = a.hp > 0 ? 1 : 0;
     const bAlive = b.hp > 0 ? 1 : 0;

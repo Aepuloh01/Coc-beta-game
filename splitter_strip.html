@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Auto Splitter Sprite Sheet v2.1 — 8×4 Multi-Arah & ZIP</title>
+  <title>Auto Splitter Sprite Sheet v4.0 — Format Bersih 4 Arah & Padding Lega</title>
   <style>
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       font-family: 'Segoe UI', Roboto, sans-serif;
       background: #161210;
@@ -22,14 +26,20 @@
       border-radius: 12px;
       padding: 11px;
       margin: 10px auto;
-      max-width: 780px;
+      max-width: 820px;
       text-align: left;
+      position: relative;
+      overflow: hidden;
     }
+    .slot-card.menu-open { z-index: 60; overflow: visible; }
     .mode-switch {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 10px;
+    }
+    @media (max-width: 520px) {
+      .mode-switch { grid-template-columns: 1fr; }
     }
     .mode-btn {
       background: #1a1411;
@@ -64,6 +74,11 @@
       font-weight: bold;
       cursor: pointer;
     }
+    .preset-btn.highlight {
+      background: linear-gradient(180deg, #2e7d32, #1b5e20);
+      color: #e8f5e9;
+      border-color: #a5d6a7;
+    }
     .hero-upload {
       display: flex;
       flex-direction: column;
@@ -72,7 +87,7 @@
       background: linear-gradient(180deg, #332720, #231b16);
       border: 2px dashed #ffb74d;
       border-radius: 12px;
-      padding: 14px 10px;
+      padding: 13px 10px;
       text-align: center;
     }
     .hero-btn {
@@ -80,19 +95,19 @@
       color: #211200;
       border: 2px solid #fff8e1;
       border-radius: 10px;
-      padding: 11px 18px;
-      font-size: 14px;
+      padding: 10px 18px;
+      font-size: 13px;
       font-weight: bold;
       cursor: pointer;
       display: inline-block;
     }
     #sheetFile { display: none; }
-    .multi-bar {
+    .sub-bar {
       display: none;
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 6px 10px;
       background: #1b1411;
       border: 1px solid #ffb74d;
       border-radius: 9px;
@@ -100,15 +115,17 @@
       font-size: 11px;
       width: 100%;
     }
-    .multi-bar.show { display: flex; }
-    .multi-bar select {
+    .sub-bar.show { display: flex; }
+    .sub-bar.turn-bar { margin-top: 8px; border-color: #4fc3f7; }
+    .sub-bar select {
       background: #120e0c;
       color: #ffd54f;
       border: 1px solid #ffca28;
       border-radius: 6px;
       padding: 4px 8px;
       font-weight: bold;
-      font-size: 12px;
+      font-size: 11px;
+      max-width: 100%;
     }
     .controls {
       display: grid;
@@ -122,22 +139,44 @@
       border: 1px solid #5d4037;
       border-radius: 8px;
       padding: 6px 8px;
+      min-width: 0;
     }
     .ctrl label {
-      display: block;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
       color: #ffe082;
       font-weight: bold;
       margin-bottom: 3px;
       font-size: 11px;
     }
-    .ctrl input[type="text"], .ctrl select, .ctrl input[type="range"] { width: 100%; }
-    .ctrl input[type="text"], .ctrl select {
+    .ctrl input[type="text"],
+    .ctrl input[type="number"],
+    .ctrl select,
+    .ctrl input[type="range"] { width: 100%; }
+    .ctrl input[type="text"],
+    .ctrl input[type="number"],
+    .ctrl select {
       background: #130f0d;
       color: #fff;
       border: 1px solid #8d6e63;
       border-radius: 5px;
       padding: 5px 6px;
       font-size: 12px;
+    }
+    .padding-box {
+      margin-top: 9px;
+      background: #19221a;
+      border: 1px solid #66bb6a;
+      border-radius: 10px;
+      padding: 8px 9px;
+    }
+    .padding-box-title {
+      font-size: 11px;
+      font-weight: bold;
+      color: #a5d6a7;
+      margin-bottom: 6px;
     }
     .check-row {
       display: flex;
@@ -172,8 +211,8 @@
       background: linear-gradient(180deg, #66bb6a, #2e7d32);
       color: #fff;
       border-color: #c8e6c9;
-      font-size: 14px;
-      padding: 10px 18px;
+      font-size: 13px;
+      padding: 10px 16px;
     }
     button.sec {
       background: linear-gradient(180deg, #6d4c41, #4e342e);
@@ -220,10 +259,11 @@
       font-family: monospace;
       font-size: 10px;
       color: #c5e1a5;
-      max-height: 150px;
+      max-height: 190px;
       overflow-y: auto;
       line-height: 1.5;
       white-space: pre-wrap;
+      word-break: break-all;
     }
     #detectWrap { display: none; margin-top: 10px; }
     #detectCanvas {
@@ -238,7 +278,7 @@
     .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px 10px;
       margin-top: 6px;
       font-size: 10px;
       justify-content: center;
@@ -246,6 +286,7 @@
     .leg-item { display: inline-flex; align-items: center; gap: 4px; }
     .leg-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
+    /* Slot Card Header + Menu Download Per Kategori */
     .slot-head {
       display: flex;
       justify-content: space-between;
@@ -255,16 +296,99 @@
       margin-bottom: 8px;
     }
     .slot-title { font-size: 14px; font-weight: bold; color: #ffd54f; }
+    .slot-head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      position: relative;
+    }
     .badge {
       font-size: 10px;
       background: #3e2723;
       border: 1px solid #a1887f;
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 99px;
       color: #ffe082;
     }
     .badge.ok { background: #1b5e20; border-color: #81c784; color: #e8f5e9; }
     .badge.multi { background: #01579b; border-color: #4fc3f7; color: #e1f5fe; }
+
+    .cat-menu-wrap { position: relative; display: inline-block; }
+    .cat-dl-btn {
+      background: linear-gradient(180deg, #43a047, #2e7d32);
+      color: #fff;
+      border: 1px solid #a5d6a7;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .cat-dl-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      min-width: 225px;
+      max-width: 82vw;
+      background: #1a1310;
+      border: 2px solid #ffca28;
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+      z-index: 150;
+    }
+    .cat-dl-menu.open { display: block; }
+    .cat-menu-title {
+      font-size: 10px;
+      color: #ffcc80;
+      font-weight: bold;
+      padding: 3px 6px 5px;
+      border-bottom: 1px solid #4e342e;
+      margin-bottom: 4px;
+    }
+    .cat-menu-item {
+      width: 100%;
+      text-align: left;
+      background: #2b211c;
+      color: #f5efe6;
+      border: 1px solid #5d4037;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: normal;
+      cursor: pointer;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cat-menu-item.primary {
+      background: linear-gradient(180deg, #388e3c, #2e7d32);
+      border-color: #a5d6a7;
+      font-weight: bold;
+    }
+    .cat-menu-sep {
+      font-size: 9px;
+      color: #bcaaa4;
+      padding: 4px 6px 2px;
+      text-transform: uppercase;
+    }
+    .cat-menu-files {
+      max-height: 155px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cat-menu-item.file {
+      font-family: monospace;
+      font-size: 10px;
+      padding: 5px 7px;
+      margin-bottom: 0;
+    }
 
     .slot-tools {
       display: flex;
@@ -281,48 +405,89 @@
       border-radius: 6px;
       padding: 4px 6px;
       font-size: 11px;
+      max-width: 100%;
     }
+    .multi-edit-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+      align-items: center;
+      font-size: 10px;
+      color: #b3e5fc;
+    }
+    .pill-btn {
+      background: #1a1411;
+      color: #b3e5fc;
+      border: 1px solid #0288d1;
+      border-radius: 99px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: #0277bd; color: #fff; border-color: #b3e5fc; }
+
     .thumb-strip {
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      padding-bottom: 5px;
       margin-bottom: 8px;
     }
     .thumb {
       flex: 0 0 auto;
-      width: 64px;
+      width: 92px;
       background: #1a1411;
       border: 1px solid #6d4c41;
-      border-radius: 7px;
-      padding: 3px;
+      border-radius: 8px;
+      padding: 4px;
       text-align: center;
       font-size: 10px;
       color: #ffe082;
+      position: relative;
     }
+    .thumb.edited { border-color: #4fc3f7; }
     .thumb canvas {
-      width: 56px;
-      height: 56px;
+      width: 64px;
+      height: 64px;
       display: block;
-      margin: 0 auto 2px;
+      margin: 0 auto 3px;
       border-radius: 4px;
       background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 10px 10px;
     }
+    .thumb-tag {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background: rgba(1, 87, 155, 0.9);
+      color: #e1f5fe;
+      font-size: 8px;
+      font-weight: bold;
+      padding: 1px 4px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .thumb-idx { font-size: 9px; color: #ffe082; margin-bottom: 2px; }
     .thumb-row-ctrl {
       display: flex;
-      justify-content: space-between;
+      justify-content: center;
       align-items: center;
       gap: 2px;
+      flex-wrap: nowrap;
     }
     .mini-btn {
-      padding: 1px 5px;
+      padding: 2px 5px;
       font-size: 9px;
       border-radius: 4px;
       border-width: 1px;
       background: #1565c0;
       color: #fff;
       border-color: #90caf9;
+      line-height: 1.2;
     }
+    .mini-btn.move { background: #4e342e; border-color: #a1887f; }
+    .mini-btn.dup { background: #2e7d32; border-color: #81c784; }
     .mini-btn.del { background: #8e2424; border-color: #ef9a9a; }
 
     .anim-main {
@@ -336,8 +501,8 @@
       margin-bottom: 8px;
     }
     .big-anim {
-      width: 82px;
-      height: 82px;
+      width: 92px;
+      height: 92px;
       flex-shrink: 0;
       border-radius: 7px;
       border: 2px solid #ffb74d;
@@ -348,19 +513,27 @@
 
     .dir-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 7px;
+      width: 100%;
     }
-    @media (max-width: 480px) {
-      .dir-grid { grid-template-columns: 1fr; }
+    @media (max-width: 600px) {
+      .dir-grid { grid-template-columns: minmax(0, 1fr); }
       .controls { grid-template-columns: 1fr; }
     }
     .dir-card {
       background: #1d1714;
       border: 1px solid #6d4c41;
       border-radius: 8px;
-      padding: 6px;
+      padding: 7px;
       font-size: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .dir-card.mirror-preview {
+      border-style: dashed;
+      border-color: #4fc3f7;
+      background: #181a1f;
     }
     .dir-top {
       display: flex;
@@ -368,18 +541,21 @@
       align-items: center;
       gap: 4px;
       margin-bottom: 4px;
+      flex-wrap: wrap;
     }
     .dir-name {
       font-family: monospace;
       color: #ffe082;
-      font-size: 10px;
+      font-size: 11px;
+      font-weight: bold;
       word-break: break-all;
     }
     .dir-pick {
       display: flex;
       gap: 4px;
       align-items: center;
-      margin-bottom: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
     }
     .dir-pick select {
       background: #120e0c;
@@ -387,40 +563,47 @@
       border: 1px solid #8d6e63;
       border-radius: 4px;
       font-size: 10px;
-      padding: 2px 4px;
+      padding: 3px 4px;
       flex: 1;
+      min-width: 0;
+      max-width: 100%;
     }
-    .dir-pick label {
+    .dir-anim-row {
       display: flex;
       align-items: center;
-      gap: 2px;
-      font-size: 10px;
-      color: #b3e5fc;
-      white-space: nowrap;
-      cursor: pointer;
+      gap: 6px;
+      min-width: 0;
+      width: 100%;
     }
-    .dir-anim-row { display: flex; align-items: center; gap: 6px; }
     .dir-anim-cv {
-      width: 54px;
-      height: 54px;
+      width: 64px;
+      height: 64px;
       flex-shrink: 0;
       border-radius: 5px;
       border: 1px solid #a1887f;
       background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 10px 10px;
     }
-    .dir-strip-cv {
+    .dir-strip-wrap {
       flex: 1;
       min-width: 0;
-      height: 38px;
-      object-fit: contain;
-      border-radius: 4px;
+      overflow-x: auto;
       background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 10px 10px;
+      border-radius: 4px;
+      border: 1px solid #4e342e;
+    }
+    .dir-strip-cv {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: 44px;
+      object-fit: contain;
     }
     .small-upload {
       margin-top: 7px;
       display: flex;
       justify-content: flex-end;
       gap: 6px;
+      flex-wrap: wrap;
     }
     .small-upload label {
       font-size: 10px;
@@ -432,46 +615,243 @@
       cursor: pointer;
     }
     .small-upload input { display: none; }
+
+    /* Modal Editor Arah */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #231b16;
+      border: 2px solid #ffca28;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: left;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .modal-title { font-size: 14px; font-weight: bold; color: #ffd54f; }
+    .modal-sub { font-size: 10px; color: #d7ccc8; margin-bottom: 8px; line-height: 1.35; }
+    .tf-top-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 390px) {
+      .tf-top-grid { grid-template-columns: 1fr; justify-items: center; }
+    }
+    #tfPreviewCv {
+      width: 136px;
+      height: 136px;
+      border-radius: 10px;
+      border: 2px solid #ffb74d;
+      background: repeating-conic-gradient(#3f3f3f 0% 25%, #262626 0% 50%) 50% / 12px 12px;
+    }
+    .compass-wrap { width: 100%; }
+    .compass-mode {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .cmode-btn {
+      padding: 4px 6px;
+      font-size: 10px;
+      background: #140f0d;
+      color: #d7ccc8;
+      border: 1px solid #6d4c41;
+      border-radius: 6px;
+    }
+    .cmode-btn.active { background: #1565c0; color: #fff; border-color: #90caf9; }
+    .compass-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .comp-btn {
+      padding: 6px 2px;
+      font-size: 10px;
+      line-height: 1.2;
+      background: #33261f;
+      color: #ffe082;
+      border: 1px solid #8d6e63;
+      border-radius: 6px;
+    }
+    .comp-btn.center { background: #4e342e; color: #fff; }
+    .quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+      justify-content: center;
+    }
+    .q-btn {
+      padding: 5px 8px;
+      font-size: 10px;
+      background: #1d1714;
+      color: #b3e5fc;
+      border: 1px solid #0288d1;
+      border-radius: 6px;
+    }
+    .q-btn.active { background: #0277bd; color: #fff; }
+    .tf-sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 9px;
+    }
+    @media (max-width: 390px) { .tf-sliders { grid-template-columns: 1fr; } }
+    .tf-ctrl {
+      background: #191310;
+      border: 1px solid #5d4037;
+      border-radius: 7px;
+      padding: 5px 7px;
+      font-size: 10px;
+    }
+    .tf-ctrl label {
+      display: flex;
+      justify-content: space-between;
+      color: #ffe082;
+      font-weight: bold;
+      margin-bottom: 2px;
+    }
+    .tf-ctrl input[type="range"] { width: 100%; }
+    .tf-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+    }
   </style>
 </head>
 <body>
-  <h2>🎯 Auto Splitter Sprite Sheet v2.1 (8×4)</h2>
+  <h2>🎯 Auto Splitter Sprite Sheet v4.0</h2>
   <p class="sub">
-    Default <b>8 frame × 4 baris</b> (persis standar strip anime). Bisa upload <b>1 gambar 8×4 lengkap</b> atau <b>sheet 4-arah (down/right/left/up)</b> → unduh 1 <b>.ZIP</b>.
+    Default: <b>Strip 8 Frame Bersih & Padding Lega (4 Arah: down, left, right, up)</b> — kaki terkunci stabil & serangan lebar tidak terpotong.
   </p>
 
   <div class="panel">
     <div class="mode-switch">
-      <button type="button" class="mode-btn active" id="modeFullBtn">
-        📋 1 Gambar 8×4 Lengkap<br><span style="font-weight:normal;font-size:10px;">Baris: Idle • Run • Attack • Die</span>
+      <button type="button" class="mode-btn" id="modeStripBtn">
+        🎞️ 1 Baris / 1 Arah<br><span style="font-weight:normal;font-size:10px;">Upload per file (down/left/right/up)</span>
       </button>
-      <button type="button" class="mode-btn" id="modeMultiBtn">
-        🧭 Multi-Arah 8×4 (4 Baris)<br><span style="font-weight:normal;font-size:10px;">Baris: Down • Right • Left • Up</span>
+      <button type="button" class="mode-btn active" id="modeMultiBtn">
+        🧭 Multi-Arah (4/5/8 Baris)<br><span style="font-weight:normal;font-size:10px;">1 sheet berisi banyak arah</span>
+      </button>
+      <button type="button" class="mode-btn" id="modeFullBtn">
+        📋 1 Sheet Lengkap (4 Baris)<br><span style="font-weight:normal;font-size:10px;">Idle • Run • Attack • Die</span>
       </button>
     </div>
 
     <div class="preset-row">
-      <button type="button" class="preset-btn" id="presetClean8">⚡ Preset 8×4 Hitam Polos (Rekomendasi)</button>
-      <button type="button" class="preset-btn" id="presetClean7">🧩 Preset 7×4 Lama</button>
-      <button type="button" class="preset-btn" id="presetLabel8">🏷️ Preset 8×4 Berlabel</button>
-      <button type="button" class="preset-btn" id="presetClearAll">🗑️ Reset Semua Slot</button>
+      <button type="button" class="preset-btn highlight" id="presetAdv">✨ Format Adventurer (4 Arah • 8f • Pad Lega)</button>
+      <button type="button" class="preset-btn" id="presetArcher">🏹 Archer Chibi (4 Arah • 160px)</button>
+      <button type="button" class="preset-btn" id="presetIso5">🧭 CoC 5→8 Arah (n,ne,e,se,s)</button>
+      <button type="button" class="preset-btn" id="presetClearAll">🗑️ Reset Semua</button>
     </div>
 
     <div class="hero-upload">
-      <div class="multi-bar" id="multiBar">
-        <span>Target Kategori Sheet 4-Arah:</span>
+      <div class="sub-bar" id="stripBar">
+        <span>Kategori:</span>
+        <select id="stripTargetCat">
+          <option value="idle">🧍 idle</option>
+          <option value="run">🏃 run</option>
+          <option value="attack1" selected>⚔️ attack1</option>
+          <option value="attack2">💥 attack2</option>
+          <option value="die">💀 die</option>
+        </select>
+        <span>Arah:</span>
+        <select id="stripTargetDir">
+          <option value="down" selected>↓ down (Depan)</option>
+          <option value="left">← left (Kiri)</option>
+          <option value="right">→ right (Kanan)</option>
+          <option value="up">↑ up (Belakang)</option>
+          <option value="s">↓ s</option>
+          <option value="se">↘ se</option>
+          <option value="e">→ e</option>
+          <option value="ne">↗ ne</option>
+          <option value="n">↑ n</option>
+        </select>
+      </div>
+
+      <div class="sub-bar show" id="multiBar">
+        <span>Kategori:</span>
         <select id="multiTargetCat">
-          <option value="run" selected>🏃 run (Lari)</option>
           <option value="idle">🧍 idle (Diam)</option>
-          <option value="attack1">⚔️ attack1 (Serang)</option>
+          <option value="run">🏃 run (Lari)</option>
+          <option value="attack1" selected>⚔️ attack1 (Serang 1)</option>
           <option value="attack2">💥 attack2 (Serang 2)</option>
           <option value="die">💀 die (Mati)</option>
         </select>
+        <span>Susunan Baris:</span>
+        <select id="multiRowLayout">
+          <option value="4" selected>4 Baris (down, right, left, up)</option>
+          <option value="4_dlru">4 Baris (down, left, right, up)</option>
+          <option value="4_iso">4 Baris (n, ne, e, se)</option>
+          <option value="5">5 Baris (n, ne, e, se, s — sprites.js)</option>
+          <option value="8">8 Baris (n, ne, e, se, s, sw, w, nw)</option>
+        </select>
       </div>
-      <label class="hero-btn" for="sheetFile" id="uploadLabel">📤 Upload Sprite Sheet 8×4 Lengkap</label>
+
+      <label class="hero-btn" for="sheetFile" id="uploadLabel">📤 Upload Sheet Multi-Arah (4/5/8 Baris)</label>
       <input type="file" id="sheetFile" accept="image/*" />
       <div style="font-size:11px; color:#d7ccc8;" id="uploadHint">
-        Membagi otomatis ke folder <b>idle/</b>, <b>run/</b>, <b>attack1/</b>, <b>attack2/</b>, & <b>die/</b> — ke-8 frame asli langsung dipertahankan!
+        Output rapi: 1 strip horizontal per arah (mis. <b>attack1_down.png</b>) dengan kotak persegi sama besar & padding transparan lega.
+      </div>
+    </div>
+
+    <div class="padding-box">
+      <div class="padding-box-title">📐 Pengaturan Hasil Bersih & Mulus (Gaya Adventurer)</div>
+      <div class="controls" style="margin-top:0;">
+        <div class="ctrl">
+          <label><span>Ukuran Isi Karakter</span><span id="charFillVal">50%</span></label>
+          <input type="range" id="charFillPct" min="30" max="90" value="50" />
+        </div>
+        <div class="ctrl">
+          <label><span>Posisi Garis Kaki (Anchor Y)</span><span id="footPosVal">72%</span></label>
+          <input type="range" id="footPosPct" min="55" max="94" value="72" />
+        </div>
+        <div class="ctrl">
+          <label><span>Pusat Horizontal (Anchor X)</span></label>
+          <select id="alignMode">
+            <option value="body_center" selected>Tengah Massa Badan (Anti-Geser Efek!)</option>
+            <option value="cell_center">Tengah Kotak Asli</option>
+            <option value="bbox_center">Tengah Bounding Box</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label><span>Kunci Jumlah Frame Output</span></label>
+          <select id="outFrameCount">
+            <option value="asli">Asli (Ikut Input)</option>
+            <option value="4">4 Frame</option>
+            <option value="6">6 Frame</option>
+            <option value="7">7 Frame</option>
+            <option value="8" selected>8 Frame (Standar Mulus!)</option>
+            <option value="9">9 Frame</option>
+            <option value="10">10 Frame</option>
+            <option value="12">12 Frame</option>
+          </select>
+        </div>
       </div>
     </div>
 
@@ -483,68 +863,110 @@
       <div class="ctrl">
         <label>Resolusi per Frame PNG</label>
         <select id="hdRes">
-          <option value="128">Ringan (128×128)</option>
-          <option value="160" selected>HD Ringan (160×160)</option>
+          <option value="96">Kecil Pixel (96×96)</option>
+          <option value="128" selected>Ringan (128×128)</option>
+          <option value="160">HD Ringan (160×160)</option>
           <option value="192">HD Tajam (192×192)</option>
           <option value="256">Ultra HD (256×256)</option>
         </select>
       </div>
       <div class="ctrl">
-        <label>Mode Animasi Output (Global)</label>
-        <select id="animMode">
-          <option value="sequence" selected>✅ Semua Frame Asli (Full 8f, Mulus!)</option>
-          <option value="hybrid">✨ Frame Asli + Pantulan Lari Halus</option>
-          <option value="single">🎭 1 Pose Pilihan + Gerak Prosedural</option>
+        <label>Mode Output Arah</label>
+        <select id="dirOutputMode">
+          <option value="dir4" selected>↔️ 4 Arah Simpel (down,left,right,up)</option>
+          <option value="dir5_iso">🧭 5 Arah → 8 Arah (n,ne,e,se,s)</option>
+          <option value="dir8_full">🌐 8 Arah Lengkap (n..nw)</option>
+          <option value="turntable_360">🔄 360° Turntable</option>
         </select>
       </div>
       <div class="ctrl">
-        <label>Kecepatan Pratinjau: <span id="fpsVal">10</span> FPS</label>
+        <label>Jumlah Kolom Input (Per Baris)</label>
+        <input type="number" id="gridCols" min="1" max="32" value="8" />
+      </div>
+      <div class="ctrl">
+        <label><span>Kecepatan Pratinjau</span><span id="fpsVal">10 FPS</span></label>
         <input type="range" id="fpsRange" min="3" max="18" value="10" />
       </div>
-      <div class="ctrl" style="grid-column: 1 / -1;">
-        <label>Toleransi Hapus BG: <span id="tolVal">18</span> (pakai 15–22 untuk latar hitam #000000 agar sepatu gelap tetap utuh)</label>
-        <input type="range" id="bgTol" min="8" max="75" value="18" />
+      <div class="ctrl">
+        <label><span>Toleransi Hapus BG</span><span id="tolVal">18</span></label>
+        <input type="range" id="bgTol" min="6" max="75" value="18" />
       </div>
+    </div>
+
+    <div class="sub-bar turn-bar" id="turnBar">
+      <span>Sudut 360°:</span>
+      <select id="turnCount">
+        <option value="8" selected>8 sudut (tiap 45°)</option>
+        <option value="12">12 sudut (tiap 30°)</option>
+        <option value="16">16 sudut (tiap 22.5°)</option>
+        <option value="24">24 sudut (tiap 15°)</option>
+        <option value="36">36 sudut (tiap 10°)</option>
+      </select>
+      <span>Gaya Putar:</span>
+      <select id="turnStyle">
+        <option value="orbit_iso" selected>Simulasi Putar Iso (Tegak)</option>
+        <option value="spin_2d">Putar 2D Asli (Roll 0°–359°)</option>
+      </select>
+      <span>Isi Strip:</span>
+      <select id="turnSource">
+        <option value="pose1" selected>1 Pose Murni 360°</option>
+        <option value="cycle">Animasi Sambil Putar</option>
+      </select>
+      <span>Ekspor:</span>
+      <select id="turnExportType">
+        <option value="strip_only" selected>1 Strip _360.png</option>
+        <option value="per_angle">Per Sudut (deg000..)</option>
+      </select>
     </div>
 
     <div class="check-row">
-      <label><input type="checkbox" id="lockScale" checked /> Kunci skala & posisi kaki antar baris</label>
-      <label><input type="checkbox" id="autoMirrorLeft" checked /> Cermin <code>left</code> otomatis dari <code>right</code></label>
+      <label><input type="checkbox" id="lockScale" checked /> Kunci skala & garis kaki</label>
+      <label><input type="checkbox" id="showGuides" checked /> Tampilkan garis bantu & bayangan (preview saja)</label>
+      <label><input type="checkbox" id="smoothHD" checked /> Haluskan HD (matikan untuk Pixel Art)</label>
+      <label><input type="checkbox" id="autoMirrorLeft" /> Auto-mirror kiri (ganti left/w dari right/e)</label>
+      <label><input type="checkbox" id="isoHintDiag" /> Efek serong/gelap tipis (khusus simulasi 8 arah)</label>
       <label><input type="checkbox" id="includeAttack2" checked /> Sertakan <code>attack2/</code></label>
-      <label><input type="checkbox" id="includeDie" checked /> Sertakan <code>die/</code></label>
-      <label><input type="checkbox" id="dieAllDirs" checked /> Simpan <code>die</code> ke 4 arah (cocok game)</label>
-      <label><input type="checkbox" id="tintUp" /> Gelapkan tipis arah <code>up</code> (khusus 1-arah)</label>
-      <label><input type="checkbox" id="cleanHoles" checked /> Bersihkan sela tertutup (lengan/busur)</label>
+      <label><input type="checkbox" id="includeDie" /> Sertakan <code>die/</code></label>
+      <label><input type="checkbox" id="dieAllDirs" checked /> Simpan <code>die</code> multi-arah</label>
+      <label><input type="checkbox" id="tintUp" /> Gelapkan tipis <code>up/n</code></label>
+      <label><input type="checkbox" id="cleanHoles" /> Hapus lubang BG tertutup (hati-hati efek putih)</label>
       <label><input type="checkbox" id="removeLabels" /> Hapus teks label otomatis</label>
-      <label><input type="checkbox" id="smoothHD" checked /> Haluskan HD</label>
+      <label><input type="checkbox" id="useAdvFolders" /> Struktur folder ZIP <code>Sprites/ATTACK 1/</code></label>
     </div>
 
     <details class="adv">
-      <summary>⚙️ Pengaturan Grid & Deteksi Baris</summary>
+      <summary>⚙️ Pengaturan Potong Grid, Margin 4 Sisi & Mode Animasi</summary>
       <div class="controls" style="margin-top:8px;">
         <div class="ctrl">
           <label>Mode Pemotongan</label>
           <select id="detectMode">
-            <option value="grid_fixed" selected>Grid Presisi Sama Rata (Rekomendasi 8×4)</option>
-            <option value="auto">Deteksi Cerdas Otomatis (Sheet Berlabel)</option>
+            <option value="grid_fixed" selected>Grid Presisi Sama Rata (Rekomendasi!)</option>
+            <option value="auto">Deteksi Cerdas Otomatis (Jarak Tidak Rata)</option>
           </select>
         </div>
         <div class="ctrl">
-          <label>Jumlah Kolom (Baris 1–4)</label>
-          <select id="gridCols">
-            <option value="4">4 Kolom</option>
-            <option value="6">6 Kolom</option>
-            <option value="7">7 Kolom (Sheet Lama 7×4)</option>
-            <option value="8" selected>8 Kolom (Standar Anime 8×4)</option>
+          <label>Mode Animasi Output (Global)</label>
+          <select id="animMode">
+            <option value="sequence" selected>✅ Semua Frame Asli (Mulus)</option>
+            <option value="hybrid">✨ Frame Asli + Pantulan Lari</option>
+            <option value="single">🎭 1 Pose + Gerak Prosedural</option>
           </select>
         </div>
         <div class="ctrl">
-          <label>Margin Kiri Label (%): <span id="mLeftVal">0</span>%</label>
-          <input type="range" id="mLeftPct" min="0" max="18" value="0" />
+          <label><span>Potong Atas (%)</span><span id="mTopVal">0%</span></label>
+          <input type="range" id="mTopPct" min="0" max="20" value="0" />
         </div>
         <div class="ctrl">
-          <label>Potong Bawah Tiap Baris (%): <span id="cutBotVal">0</span>%</label>
-          <input type="range" id="cutBotPct" min="0" max="24" value="0" />
+          <label><span>Potong Bawah (%)</span><span id="mBotVal">0%</span></label>
+          <input type="range" id="mBotPct" min="0" max="24" value="0" />
+        </div>
+        <div class="ctrl">
+          <label><span>Potong Kiri (%)</span><span id="mLeftVal">0%</span></label>
+          <input type="range" id="mLeftPct" min="0" max="20" value="0" />
+        </div>
+        <div class="ctrl">
+          <label><span>Potong Kanan (%)</span><span id="mRightVal">0%</span></label>
+          <input type="range" id="mRightPct" min="0" max="20" value="0" />
         </div>
       </div>
     </details>
@@ -556,14 +978,14 @@
     </div>
 
     <div class="status-box warn" id="statusBox">
-      Belum ada gambar diunggah. Ketuk <strong>📤 Upload Sprite Sheet 8×4 Lengkap</strong> di atas.
+      Belum ada gambar diunggah. Pilih mode upload di atas (<strong>1 Baris / 1 Arah</strong> atau <strong>Multi-Arah 4 Baris</strong>), lalu ketuk tombol Upload.
     </div>
 
     <div class="zip-tree" id="zipTree"></div>
 
     <div id="detectWrap">
       <div style="font-size:11px; color:#ffe082; margin-bottom:4px; font-weight:bold;">
-        🔍 Pratinjau Pemotongan (pastikan tiap karakter berada rapi di dalam kotaknya):
+        🔍 Pratinjau Pemotongan (pastikan tiap karakter utuh di dalam 1 kotak bernomor):
       </div>
       <canvas id="detectCanvas"></canvas>
       <div class="legend" id="detectLegend"></div>
@@ -572,45 +994,219 @@
 
   <div id="slotsContainer"></div>
 
+  <!-- MODAL EDITOR ARAH -->
+  <div class="modal-backdrop" id="tfModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span class="modal-title" id="tfTitle">🧭 Edit Arah</span>
+        <button type="button" class="danger" id="tfCloseBtn" style="font-size:12px;padding:4px 9px;">✕</button>
+      </div>
+      <div class="modal-sub" id="tfSub">
+        Pilih preset kompas, balik kiri/kanan, atau geser posisi karakter agar pas di titik tengah.
+      </div>
+
+      <div class="tf-top-grid">
+        <canvas id="tfPreviewCv" width="160" height="160"></canvas>
+        <div class="compass-wrap">
+          <div class="compass-mode">
+            <button type="button" class="cmode-btn active" id="tfModeStandBtn">🧍 Tegak (8 Arah)</button>
+            <button type="button" class="cmode-btn" id="tfModeSpinBtn">🔄 Putar (360°)</button>
+          </div>
+          <div class="compass-grid" id="tfCompassGrid"></div>
+        </div>
+      </div>
+
+      <div class="quick-row">
+        <button type="button" class="q-btn" id="tfFlipXBtn">⇄ Balik Kiri/Kanan</button>
+        <button type="button" class="q-btn" id="tfFlipYBtn">⇅ Balik Atas/Bawah</button>
+        <button type="button" class="q-btn" data-rotstep="-45">-45°</button>
+        <button type="button" class="q-btn" data-rotstep="-15">-15°</button>
+        <button type="button" class="q-btn" data-rotstep="15">+15°</button>
+        <button type="button" class="q-btn" data-rotstep="45">+45°</button>
+      </div>
+
+      <div class="tf-sliders">
+        <div class="tf-ctrl" style="grid-column: 1 / -1;">
+          <label><span>🔄 Rotasi Bebas 360°</span><span id="tfRotVal">0°</span></label>
+          <input type="range" id="tfRotRange" min="0" max="359" value="0" />
+        </div>
+        <div class="tf-ctrl">
+          <label><span>Serong X (Skew X)</span><span id="tfSkewXVal">0°</span></label>
+          <input type="range" id="tfSkewXRange" min="-35" max="35" value="0" />
+        </div>
+        <div class="tf-ctrl">
+          <label><span>Serong Y (Skew Y)</span><span id="tfSkewYVal">0°</span></label>
+          <input type="range" id="tfSkewYRange" min="-35" max="35" value="0" />
+        </div>
+        <div class="tf-ctrl">
+          <label><span>Lebar Perspektif</span><span id="tfScaleXVal">100%</span></label>
+          <input type="range" id="tfScaleXRange" min="50" max="140" value="100" />
+        </div>
+        <div class="tf-ctrl">
+          <label><span>Skala Ukuran</span><span id="tfScaleVal">100%</span></label>
+          <input type="range" id="tfScaleRange" min="50" max="140" value="100" />
+        </div>
+        <div class="tf-ctrl">
+          <label><span>Kecerahan</span><span id="tfBrightVal">100%</span></label>
+          <input type="range" id="tfBrightRange" min="55" max="130" value="100" />
+        </div>
+        <div class="tf-ctrl">
+          <label><span>Geser X (%)</span><span id="tfOffXVal">0%</span></label>
+          <input type="range" id="tfOffXRange" min="-40" max="40" value="0" />
+        </div>
+        <div class="tf-ctrl" style="grid-column: 1 / -1;">
+          <label><span>Geser Y (%)</span><span id="tfOffYVal">0%</span></label>
+          <input type="range" id="tfOffYRange" min="-40" max="40" value="0" />
+        </div>
+      </div>
+
+      <div class="tf-actions">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button type="button" class="sec" id="tfResetBtn" style="padding:6px 9px;font-size:11px;">↺ Reset</button>
+          <button type="button" class="sec" id="tfApplyAllBtn" style="padding:6px 9px;font-size:11px;background:#1565c0;border-color:#90caf9;">📋 Terapkan ke Semua</button>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="sec" id="tfCancelBtn" style="padding:6px 10px;font-size:11px;">Batal</button>
+          <button type="button" id="tfSaveBtn" style="padding:6px 12px;font-size:11px;">✅ Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SLOTS = [
-      { key: "idle",    title: "🧍 IDLE / DIAM",         color: "#00e676", desc: "Seluruh 8 frame pose diam diekspor penuh." },
-      { key: "run",     title: "🏃 RUN / LARI",          color: "#29b6f6", desc: "Siklus lari 8 frame penuh simetris kiri–kanan." },
-      { key: "attack1", title: "⚔️ ATTACK 1 / SERANG",   color: "#ffa726", desc: "Seluruh 8 frame tarik/tebas & percikan cahaya terjaga utuh." },
-      { key: "attack2", title: "💥 ATTACK 2 (Serang 2)", color: "#ff7043", desc: "Otomatis mewarisi attack1 (atau upload versi 4-arah sendiri)." },
-      { key: "die",     title: "💀 DIE / MATI",          color: "#e040fb", desc: "Seluruh frame mati → elixir ungu → roh putih ikut terjaga!" }
+      { key: "idle",    advDir: "IDLE",     title: "🧍 IDLE / DIAM",         color: "#00e676", desc: "Animasi diam dengan padding lega dan poros tengah stabil." },
+      { key: "run",     advDir: "RUN",      title: "🏃 RUN / LARI",          color: "#29b6f6", desc: "Siklus lari mulus tanpa lompat ukuran." },
+      { key: "attack1", advDir: "ATTACK 1", title: "⚔️ ATTACK 1 / SERANG 1", color: "#ffa726", desc: "Efek tebasan/panah lebar aman di dalam kotak." },
+      { key: "attack2", advDir: "ATTACK 2", title: "💥 ATTACK 2 / SERANG 2", color: "#ff7043", desc: "Otomatis salin attack1 bila kosong (atau upload sendiri)." },
+      { key: "die",     advDir: "DIE",      title: "💀 DIE / MATI",          color: "#e040fb", desc: "Aktifkan centang 'Sertakan die/' jika dibutuhkan." }
     ];
 
-    const DIR_LIST = [
+    const DIR_LIST_4 = [
       { dir: "down",  label: "Depan" },
-      { dir: "right", label: "Kanan" },
       { dir: "left",  label: "Kiri" },
+      { dir: "right", label: "Kanan" },
       { dir: "up",    label: "Belakang" }
     ];
+    const DIR_LIST_8 = [
+      { dir: "s",  label: "Depan (S)" },
+      { dir: "se", label: "Serong Kn-Dpn (SE)" },
+      { dir: "e",  label: "Kanan (E)" },
+      { dir: "ne", label: "Serong Kn-Blk (NE)" },
+      { dir: "n",  label: "Belakang (N)" },
+      { dir: "nw", label: "Serong Kr-Blk (NW)" },
+      { dir: "w",  label: "Kiri (W)" },
+      { dir: "sw", label: "Serong Kr-Dpn (SW)" }
+    ];
+    const DIR_COLORS = {
+      idle: "#00e676", run: "#29b6f6", attack1: "#ffa726", die: "#e040fb",
+      down: "#00e676", right: "#29b6f6", left: "#ffa726", up: "#e040fb",
+      n: "#e040fb", ne: "#ba68c8", e: "#29b6f6", se: "#26c6da",
+      s: "#00e676", sw: "#9ccc65", w: "#ffa726", nw: "#ff7043"
+    };
+    const ROW_LAYOUTS = {
+      "4": ["down", "right", "left", "up"],
+      "4_dlru": ["down", "left", "right", "up"],
+      "4_iso": ["n", "ne", "e", "se"],
+      "5": ["n", "ne", "e", "se", "s"],
+      "8": ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+    };
+    const ALL_DIR_KEYS = ["down", "right", "left", "up", "n", "ne", "e", "se", "s", "sw", "w", "nw"];
 
-    let splitMode = "full_8x4"; // "full_8x4" | "multi_dir_sheet"
+    const STAND_PRESETS = {
+      S:  { flip: false, flipY: false, rotDeg: 0, skewX: 0,  skewY: 0,  scaleXMul: 1,    brightness: 1,    presetTag: "S"  },
+      SE: { flip: false, flipY: false, rotDeg: 0, skewX: -4, skewY: 5,  scaleXMul: 0.96, brightness: 1,    presetTag: "SE" },
+      E:  { flip: false, flipY: false, rotDeg: 0, skewX: 0,  skewY: 0,  scaleXMul: 0.94, brightness: 0.98, presetTag: "E"  },
+      NE: { flip: false, flipY: false, rotDeg: 0, skewX: 4,  skewY: -5, scaleXMul: 0.95, brightness: 0.88, presetTag: "NE" },
+      N:  { flip: false, flipY: false, rotDeg: 0, skewX: 0,  skewY: 0,  scaleXMul: 0.96, brightness: 0.82, presetTag: "N"  },
+      NW: { flip: true,  flipY: false, rotDeg: 0, skewX: 4,  skewY: -5, scaleXMul: 0.95, brightness: 0.88, presetTag: "NW" },
+      W:  { flip: true,  flipY: false, rotDeg: 0, skewX: 0,  skewY: 0,  scaleXMul: 0.94, brightness: 0.98, presetTag: "W"  },
+      SW: { flip: true,  flipY: false, rotDeg: 0, skewX: -4, skewY: 5,  scaleXMul: 0.96, brightness: 1,    presetTag: "SW" }
+    };
+    const SPIN_ANGLES = { E: 0, SE: 45, S: 90, SW: 135, W: 180, NW: 225, N: 270, NE: 315 };
+    const COMPASS_CELLS = [
+      { k: "NW", icon: "↖" }, { k: "N", icon: "↑" }, { k: "NE", icon: "↗" },
+      { k: "W",  icon: "←" }, { k: "RESET", icon: "•" }, { k: "E", icon: "→" },
+      { k: "SW", icon: "↙" }, { k: "S", icon: "↓" }, { k: "SE", icon: "↘" }
+    ];
+
+    function makeDefaultTransform() {
+      return {
+        flip: false, flipY: false, rotDeg: 0,
+        skewX: 0, skewY: 0, scaleMul: 1, scaleXMul: 1,
+        offX: 0, offY: 0, brightness: 1, presetTag: ""
+      };
+    }
+    function cloneTransform(tr) { return { ...makeDefaultTransform(), ...(tr || {}) }; }
+    function ensureFrameTr(f) {
+      if (!f.tr) { f.tr = makeDefaultTransform(); if (f.flip) f.tr.flip = true; }
+      return f.tr;
+    }
+    function isTrModified(tr) {
+      if (!tr) return false;
+      return Boolean(
+        tr.flip || tr.flipY || (tr.rotDeg || 0) !== 0 ||
+        (tr.skewX || 0) !== 0 || (tr.skewY || 0) !== 0 ||
+        Math.abs((tr.scaleMul ?? 1) - 1) > 0.01 ||
+        Math.abs((tr.scaleXMul ?? 1) - 1) > 0.01 ||
+        (tr.offX || 0) !== 0 || (tr.offY || 0) !== 0 ||
+        Math.abs((tr.brightness ?? 1) - 1) > 0.01
+      );
+    }
+    function getTrBadge(tr) {
+      if (!isTrModified(tr)) return "";
+      if (tr.rotDeg) return `${Math.round(tr.rotDeg)}°`;
+      if (tr.presetTag) return tr.presetTag;
+      if (tr.flip && tr.flipY) return "⇄⇅";
+      if (tr.flip) return "⇄";
+      if (tr.flipY) return "⇅";
+      return "✎";
+    }
+    function combineTransforms(ft, dt, extra = {}) {
+      const a = ft || makeDefaultTransform();
+      const b = dt || makeDefaultTransform();
+      const flipX = (Boolean(a.flip) !== Boolean(b.flip)) !== Boolean(extra.flipX);
+      const flipY = (Boolean(a.flipY) !== Boolean(b.flipY)) !== Boolean(extra.flipY);
+      const rotRaw = (a.rotDeg || 0) + (b.rotDeg || 0) + (extra.rotDeg || 0);
+      return {
+        flipX, flipY,
+        rotDeg: ((rotRaw % 360) + 360) % 360,
+        skewX: clamp((a.skewX || 0) + (b.skewX || 0) + (extra.skewX || 0), -45, 45),
+        skewY: clamp((a.skewY || 0) + (b.skewY || 0) + (extra.skewY || 0), -45, 45),
+        scaleMul: (a.scaleMul ?? 1) * (b.scaleMul ?? 1) * (extra.scaleMul ?? 1),
+        scaleXMul: (a.scaleXMul ?? 1) * (b.scaleXMul ?? 1) * (extra.scaleXMul ?? 1),
+        offX: (a.offX || 0) + (b.offX || 0) + (extra.offX || 0),
+        offY: (a.offY || 0) + (b.offY || 0) + (extra.offY || 0),
+        brightness: clamp((a.brightness ?? 1) * (b.brightness ?? 1) * (extra.brightness ?? 1) * (extra.tintDark ? 0.84 : 1), 0.4, 1.5)
+      };
+    }
+
+    let splitMode = "multi_dir";
     let lastFullSheetImg = null;
     let lastMultiImg = null;
-    let lastMultiCat = "run";
+    let lastMultiCat = "attack1";
+    let lastStripImg = null;
+    let lastStripCat = "attack1";
+    let lastStripDir = "down";
+    let lastPreviewMode = null;
+    let lastPreviewRowKeys = [];
 
     const slotFrames = { idle: [], run: [], attack1: [], attack2: [], die: [] };
     const slotMeta = { idle: "", run: "", attack1: "", attack2: "", die: "" };
     const slotAnimOverride = { idle: "global", run: "global", attack1: "global", attack2: "global", die: "sequence" };
-
-    // Bank override 4-arah asli: multiDirBank[slotKey] = { down: [...], right: [...], left: [...], up: [...] }
     const multiDirBank = {};
+    const multiEditRow = {};
 
     const dirMap = {};
     SLOTS.forEach(s => {
-      dirMap[s.key] = {
-        down:  { idx: 0, flip: false },
-        right: { idx: 0, flip: false },
-        left:  { idx: 0, flip: true },
-        up:    { idx: 0, flip: false }
-      };
+      dirMap[s.key] = {};
+      ALL_DIR_KEYS.forEach(dk => {
+        dirMap[s.key][dk] = { idx: 0, tr: makeDefaultTransform(), srcOverride: "" };
+      });
     });
 
     let allOutputs = [];
+    const outputsByCat = { idle: [], run: [], attack1: [], attack2: [], die: [] };
     let animTargets = [];
     let animPlaying = true;
     let lastRaf = 0;
@@ -618,10 +1214,19 @@
     let animTick = 0;
     let reprocessTimer = null;
 
+    let tfContext = null;
+    let tfCompassMode = "stand";
+
     function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
     function smoothstep(e0, e1, x) {
       const t = clamp((x - e0) / Math.max(0.001, e1 - e0), 0, 1);
       return t * t * (3 - 2 * t);
+    }
+    function medianOf(arr) {
+      if (!arr || arr.length === 0) return 0;
+      const s = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) * 0.5;
     }
 
     function setStatus(html, isWarn = false) {
@@ -629,108 +1234,173 @@
       box.className = isWarn ? "status-box warn" : "status-box";
       box.innerHTML = html;
     }
-
     function getUnitName() {
       return document.getElementById("troopName").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_") || "archer";
     }
+    function getFolderPath(slotKey) {
+      const unit = getUnitName();
+      const useAdv = document.getElementById("useAdvFolders").checked;
+      if (useAdv) {
+        const st = SLOTS.find(s => s.key === slotKey);
+        return `Sprites/${st ? st.advDir : slotKey.toUpperCase()}`;
+      }
+      return `${unit}/${slotKey}`;
+    }
+
+    function closeAllCatMenus() {
+      document.querySelectorAll(".cat-dl-menu.open").forEach(m => m.classList.remove("open"));
+      document.querySelectorAll(".slot-card.menu-open").forEach(c => c.classList.remove("menu-open"));
+    }
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".cat-menu-wrap")) closeAllCatMenus();
+    });
 
     function updateModeUI() {
-      const isFull = splitMode === "full_8x4";
-      document.getElementById("modeFullBtn").classList.toggle("active", isFull);
-      document.getElementById("modeMultiBtn").classList.toggle("active", !isFull);
-      document.getElementById("multiBar").classList.toggle("show", !isFull);
-      document.getElementById("uploadLabel").textContent = isFull
-        ? "📤 Upload Sprite Sheet 8×4 Lengkap"
-        : "📤 Upload Sheet 8×4 Multi-Arah (Down/Right/Left/Up)";
-      document.getElementById("uploadHint").innerHTML = isFull
-        ? "Membagi otomatis ke folder <b>idle/</b>, <b>run/</b>, <b>attack1/</b>, <b>attack2/</b>, & <b>die/</b> — ke-8 frame asli langsung dipertahankan!"
-        : "Baris 1 = <b>down</b> • Baris 2 = <b>right</b> • Baris 3 = <b>left</b> • Baris 4 = <b>up</b> (8 frame/baris seperti anime). Upload tiap kategori lalu unduh 1 <b>.ZIP</b>!";
+      document.getElementById("modeStripBtn").classList.toggle("active", splitMode === "strip_single");
+      document.getElementById("modeMultiBtn").classList.toggle("active", splitMode === "multi_dir");
+      document.getElementById("modeFullBtn").classList.toggle("active", splitMode === "full_4row");
+      document.getElementById("stripBar").classList.toggle("show", splitMode === "strip_single");
+      document.getElementById("multiBar").classList.toggle("show", splitMode === "multi_dir");
+
+      if (splitMode === "strip_single") {
+        document.getElementById("uploadLabel").textContent = "📤 Upload 1 Strip Arah (1 Baris)";
+        document.getElementById("uploadHint").innerHTML =
+          "Upload 1 file horizontal (mis. <b>attack1_down.png</b>) untuk dirapikan, dikunci ke 8 frame & diberi padding lega.";
+      } else if (splitMode === "multi_dir") {
+        document.getElementById("uploadLabel").textContent = "📤 Upload Sheet Multi-Arah (4/5/8 Baris)";
+        document.getElementById("uploadHint").innerHTML =
+          "Output: 1 strip horizontal per arah (mis. <b>attack1_down.png</b>) dengan kotak persegi sama besar & padding lega.";
+      } else {
+        document.getElementById("uploadLabel").textContent = "📤 Upload Sheet Lengkap 4 Baris (Idle, Run, Attack, Die)";
+        document.getElementById("uploadHint").innerHTML =
+          "Membagi otomatis 4 baris menjadi folder <b>idle/</b>, <b>run/</b>, <b>attack1/</b>, <b>attack2/</b>, dan <b>die/</b>.";
+      }
+      document.getElementById("turnBar").classList.toggle("show", document.getElementById("dirOutputMode").value === "turntable_360");
       updateLegendUI();
     }
 
     function updateLegendUI() {
       const leg = document.getElementById("detectLegend");
-      if (splitMode === "full_8x4") {
-        leg.innerHTML = `
-          <span class="leg-item"><i class="leg-dot" style="background:#00e676"></i>Baris 1: IDLE</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#29b6f6"></i>Baris 2: RUN</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#ffa726"></i>Baris 3: ATTACK</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#e040fb"></i>Baris 4: DIE</span>`;
-      } else {
-        leg.innerHTML = `
-          <span class="leg-item"><i class="leg-dot" style="background:#00e676"></i>Baris 1: DOWN (Depan)</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#29b6f6"></i>Baris 2: RIGHT (Kanan)</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#ffa726"></i>Baris 3: LEFT (Kiri)</span>
-          <span class="leg-item"><i class="leg-dot" style="background:#e040fb"></i>Baris 4: UP (Belakang)</span>`;
-      }
+      const activeMode = lastPreviewMode || splitMode;
+      const keys = lastPreviewRowKeys.length
+        ? lastPreviewRowKeys
+        : (activeMode === "full_4row"
+            ? ["idle", "run", "attack1", "die"]
+            : (activeMode === "strip_single"
+                ? [document.getElementById("stripTargetDir").value]
+                : ROW_LAYOUTS[document.getElementById("multiRowLayout").value]));
+
+      const labelMap = {
+        idle: "IDLE", run: "RUN", attack1: "ATTACK", die: "DIE",
+        down: "DOWN (Depan)", right: "RIGHT (Kanan)", left: "LEFT (Kiri)", up: "UP (Belakang)",
+        n: "N (Belakang)", ne: "NE (Kn-Blk)", e: "E (Kanan)", se: "SE (Kn-Dpn)",
+        s: "S (Depan)", sw: "SW (Kr-Dpn)", w: "W (Kiri)", nw: "NW (Kr-Blk)"
+      };
+      leg.innerHTML = keys.map((k, i) =>
+        `<span class="leg-item"><i class="leg-dot" style="background:${DIR_COLORS[k] || "#fff"}"></i>Baris ${i + 1}: ${labelMap[k] || k.toUpperCase()}</span>`
+      ).join("");
     }
 
-    document.getElementById("modeFullBtn").onclick = () => {
-      splitMode = "full_8x4";
-      updateModeUI();
-    };
-    document.getElementById("modeMultiBtn").onclick = () => {
-      splitMode = "multi_dir_sheet";
+    document.getElementById("modeStripBtn").onclick = () => { splitMode = "strip_single"; updateModeUI(); };
+    document.getElementById("modeMultiBtn").onclick = () => { splitMode = "multi_dir"; updateModeUI(); };
+    document.getElementById("modeFullBtn").onclick = () => { splitMode = "full_4row"; updateModeUI(); };
+
+    document.getElementById("dirOutputMode").addEventListener("change", () => {
+      document.getElementById("turnBar").classList.toggle("show", document.getElementById("dirOutputMode").value === "turntable_360");
+      rebuildOutputs();
+    });
+    document.getElementById("multiRowLayout").addEventListener("change", () => {
+      if (splitMode === "multi_dir" && lastMultiImg) scheduleReprocess();
+      else updateLegendUI();
+    });
+
+    function syncLabel(inputId, spanId, suffix = "%") {
+      document.getElementById(spanId).textContent = document.getElementById(inputId).value + suffix;
+    }
+
+    document.getElementById("presetAdv").onclick = () => {
+      document.getElementById("dirOutputMode").value = "dir4";
+      document.getElementById("multiRowLayout").value = "4";
+      document.getElementById("outFrameCount").value = "8";
+      document.getElementById("charFillPct").value = "50";
+      document.getElementById("footPosPct").value = "72";
+      document.getElementById("alignMode").value = "body_center";
+      document.getElementById("hdRes").value = "128";
+      document.getElementById("lockScale").checked = true;
+      document.getElementById("showGuides").checked = true;
       document.getElementById("autoMirrorLeft").checked = false;
+      document.getElementById("isoHintDiag").checked = false;
+      document.getElementById("tintUp").checked = false;
+      document.getElementById("includeDie").checked = false;
+      document.getElementById("cleanHoles").checked = false;
+      document.getElementById("detectMode").value = "grid_fixed";
+      document.getElementById("mTopPct").value = "0";
+      document.getElementById("mBotPct").value = "0";
+      document.getElementById("mLeftPct").value = "0";
+      document.getElementById("mRightPct").value = "0";
+      syncLabel("charFillPct", "charFillVal");
+      syncLabel("footPosPct", "footPosVal");
+      syncLabel("mTopPct", "mTopVal");
+      syncLabel("mBotPct", "mBotVal");
+      syncLabel("mLeftPct", "mLeftVal");
+      syncLabel("mRightPct", "mRightVal");
       updateModeUI();
+      rebuildOutputs();
     };
 
-    document.getElementById("presetClean8").onclick = () => {
-      document.getElementById("detectMode").value = "grid_fixed";
-      document.getElementById("gridCols").value = "8";
+    document.getElementById("presetArcher").onclick = () => {
+      document.getElementById("dirOutputMode").value = "dir4";
+      document.getElementById("multiRowLayout").value = "4";
+      document.getElementById("outFrameCount").value = "8";
+      document.getElementById("charFillPct").value = "56";
+      document.getElementById("footPosPct").value = "76";
+      document.getElementById("alignMode").value = "body_center";
+      document.getElementById("hdRes").value = "160";
       document.getElementById("bgTol").value = "18";
       document.getElementById("tolVal").textContent = "18";
-      document.getElementById("mLeftPct").value = "0";
-      document.getElementById("mLeftVal").textContent = "0";
-      document.getElementById("cutBotPct").value = "0";
-      document.getElementById("cutBotVal").textContent = "0";
-      document.getElementById("removeLabels").checked = false;
-      document.getElementById("animMode").value = "sequence";
+      document.getElementById("smoothHD").checked = true;
       document.getElementById("lockScale").checked = true;
-      document.getElementById("fpsRange").value = "10";
-      document.getElementById("fpsVal").textContent = "10";
+      document.getElementById("autoMirrorLeft").checked = true;
+      document.getElementById("isoHintDiag").checked = false;
+      document.getElementById("tintUp").checked = false;
+      document.getElementById("cleanHoles").checked = false;
+      syncLabel("charFillPct", "charFillVal");
+      syncLabel("footPosPct", "footPosVal");
+      updateModeUI();
       scheduleReprocess();
     };
 
-    document.getElementById("presetClean7").onclick = () => {
-      document.getElementById("detectMode").value = "grid_fixed";
-      document.getElementById("gridCols").value = "7";
-      document.getElementById("bgTol").value = "18";
-      document.getElementById("tolVal").textContent = "18";
-      document.getElementById("mLeftPct").value = "0";
-      document.getElementById("mLeftVal").textContent = "0";
-      document.getElementById("cutBotPct").value = "0";
-      document.getElementById("cutBotVal").textContent = "0";
-      document.getElementById("removeLabels").checked = false;
-      document.getElementById("animMode").value = "sequence";
-      document.getElementById("lockScale").checked = true;
-      scheduleReprocess();
-    };
-
-    document.getElementById("presetLabel8").onclick = () => {
-      document.getElementById("detectMode").value = "auto";
-      document.getElementById("gridCols").value = "8";
-      document.getElementById("bgTol").value = "30";
-      document.getElementById("tolVal").textContent = "30";
-      document.getElementById("mLeftPct").value = "7";
-      document.getElementById("mLeftVal").textContent = "7";
-      document.getElementById("cutBotPct").value = "13";
-      document.getElementById("cutBotVal").textContent = "13";
-      document.getElementById("removeLabels").checked = true;
-      document.getElementById("animMode").value = "sequence";
+    document.getElementById("presetIso5").onclick = () => {
+      document.getElementById("dirOutputMode").value = "dir5_iso";
+      document.getElementById("multiRowLayout").value = "5";
+      document.getElementById("outFrameCount").value = "asli";
+      document.getElementById("charFillPct").value = "58";
+      document.getElementById("footPosPct").value = "78";
+      document.getElementById("hdRes").value = "160";
+      document.getElementById("autoMirrorLeft").checked = true;
+      document.getElementById("isoHintDiag").checked = false;
+      document.getElementById("includeDie").checked = true;
+      syncLabel("charFillPct", "charFillVal");
+      syncLabel("footPosPct", "footPosVal");
+      updateModeUI();
       scheduleReprocess();
     };
 
     document.getElementById("presetClearAll").onclick = () => {
       lastFullSheetImg = null;
       lastMultiImg = null;
+      lastStripImg = null;
+      lastPreviewMode = null;
+      lastPreviewRowKeys = [];
       SLOTS.forEach(s => {
         slotFrames[s.key] = [];
         slotMeta[s.key] = "";
         delete multiDirBank[s.key];
+        delete multiEditRow[s.key];
       });
       document.getElementById("detectWrap").style.display = "none";
-      setStatus("Semua slot direset. Silakan upload sprite sheet baru.", true);
+      setStatus("Semua slot direset. Silakan upload gambar sprite baru.", true);
+      updateLegendUI();
       renderSlotsUI();
       rebuildOutputs();
     };
@@ -743,10 +1413,12 @@
     function scheduleReprocess() {
       clearTimeout(reprocessTimer);
       reprocessTimer = setTimeout(() => {
-        if (splitMode === "full_8x4" && lastFullSheetImg) {
-          processSheet(lastFullSheetImg, "full_8x4", null, false);
-        } else if (splitMode === "multi_dir_sheet" && lastMultiImg) {
-          processSheet(lastMultiImg, "multi_dir_sheet", lastMultiCat, false);
+        if (splitMode === "full_4row" && lastFullSheetImg) {
+          processSheet(lastFullSheetImg, "full_4row", null, null, false);
+        } else if (splitMode === "multi_dir" && lastMultiImg) {
+          processSheet(lastMultiImg, "multi_dir", lastMultiCat, null, false);
+        } else if (splitMode === "strip_single" && lastStripImg) {
+          processSheet(lastStripImg, "strip_single", lastStripCat, lastStripDir, false);
         } else {
           rebuildOutputs();
         }
@@ -760,27 +1432,46 @@
       const img = new Image();
       img.onload = () => {
         URL.revokeObjectURL(url);
-        if (splitMode === "full_8x4") {
+        if (splitMode === "full_4row") {
           lastFullSheetImg = img;
-          processSheet(img, "full_8x4", null, true);
-        } else {
+          processSheet(img, "full_4row", null, null, true);
+        } else if (splitMode === "multi_dir") {
           const cat = document.getElementById("multiTargetCat").value;
-          lastMultiImg = img;
-          lastMultiCat = cat;
-          processSheet(img, "multi_dir_sheet", cat, true);
+          lastMultiImg = img; lastMultiCat = cat;
+          processSheet(img, "multi_dir", cat, null, true);
+        } else {
+          const cat = document.getElementById("stripTargetCat").value;
+          const dir = document.getElementById("stripTargetDir").value;
+          lastStripImg = img; lastStripCat = cat; lastStripDir = dir;
+          processSheet(img, "strip_single", cat, dir, true);
         }
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
-        setStatus("Gagal membaca file gambar. Pastikan format PNG/JPG valid.", true);
+        setStatus("Gagal membaca gambar. Pastikan format PNG/JPG valid.", true);
       };
       img.src = url;
       e.target.value = "";
     });
 
-    ["troopName", "hdRes", "animMode", "lockScale", "autoMirrorLeft", "includeAttack2", "includeDie", "dieAllDirs", "tintUp", "smoothHD"].forEach(id => {
+    [
+      "troopName", "hdRes", "animMode", "lockScale", "autoMirrorLeft", "isoHintDiag",
+      "includeAttack2", "includeDie", "dieAllDirs", "tintUp", "smoothHD", "showGuides",
+      "useAdvFolders", "alignMode", "outFrameCount",
+      "turnCount", "turnStyle", "turnSource", "turnExportType"
+    ].forEach(id => {
       document.getElementById(id).addEventListener("input", () => rebuildOutputs());
     });
+
+    document.getElementById("charFillPct").addEventListener("input", () => {
+      syncLabel("charFillPct", "charFillVal");
+      rebuildOutputs();
+    });
+    document.getElementById("footPosPct").addEventListener("input", () => {
+      syncLabel("footPosPct", "footPosVal");
+      rebuildOutputs();
+    });
+
     ["detectMode", "removeLabels", "cleanHoles", "gridCols"].forEach(id => {
       document.getElementById(id).addEventListener("input", scheduleReprocess);
     });
@@ -788,25 +1479,26 @@
       document.getElementById("tolVal").textContent = e.target.value;
       scheduleReprocess();
     });
-    document.getElementById("mLeftPct").addEventListener("input", (e) => {
-      document.getElementById("mLeftVal").textContent = e.target.value;
-      scheduleReprocess();
-    });
-    document.getElementById("cutBotPct").addEventListener("input", (e) => {
-      document.getElementById("cutBotVal").textContent = e.target.value;
-      scheduleReprocess();
+    ["mTopPct", "mBotPct", "mLeftPct", "mRightPct"].forEach(id => {
+      const spanId = id.replace("Pct", "Val");
+      document.getElementById(id).addEventListener("input", () => {
+        syncLabel(id, spanId);
+        scheduleReprocess();
+      });
     });
     document.getElementById("fpsRange").addEventListener("input", (e) => {
-      document.getElementById("fpsVal").textContent = e.target.value;
+      document.getElementById("fpsVal").textContent = `${e.target.value} FPS`;
     });
     document.getElementById("playBtn").addEventListener("click", () => {
       animPlaying = !animPlaying;
       document.getElementById("playBtn").textContent = animPlaying ? "⏸️ Jeda" : "▶️ Putar";
     });
-    document.getElementById("zipBtn").addEventListener("click", downloadZip);
+    document.getElementById("zipBtn").addEventListener("click", () => {
+      buildAndDownloadZip(allOutputs, `${getUnitName()}.zip`, document.getElementById("zipBtn"));
+    });
 
     // -------------------------------------------------
-    // 1. HAPUS BACKGROUND (AMAN UNTUK HITAM POLOS #000000)
+    // 1. HAPUS BACKGROUND (AMAN UNTUK PNG TRANSPARAN & #000000)
     // -------------------------------------------------
     function sampleBorderBgColor(d, W, H) {
       const stepX = Math.max(1, Math.floor(W / 36));
@@ -827,7 +1519,7 @@
     }
 
     function cleanSheetBackground(img, bgTol, removeHoles) {
-      const maxDim = 2048;
+      const maxDim = 2560;
       const sc = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
       const W = Math.max(8, Math.round(img.naturalWidth * sc));
       const H = Math.max(8, Math.round(img.naturalHeight * sc));
@@ -845,6 +1537,7 @@
       const step = Math.max(4, Math.floor(total / 2500) * 4);
       for (let i = 3; i < d.length; i += step) if (d[i] < 20) transCount++;
 
+      // Kalau sudah transparan, biarkan murni apa adanya (tidak merusak efek putih!)
       if (transCount <= 25) {
         const [bgR, bgG, bgB] = sampleBorderBgColor(d, W, H);
         const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
@@ -912,8 +1605,7 @@
               const p = q[h++];
               const px = p % W, py = (p - px) / W;
               if (!hasCore && px >= 1 && px < W - 1 && py >= 1 && py < H - 1) {
-                if (isBg(p - 1, true) && isBg(p + 1, true) && isBg(p - W, true) && isBg(p + W, true) &&
-                    isBg(p - W - 1, true) && isBg(p - W + 1, true) && isBg(p + W - 1, true) && isBg(p + W + 1, true)) {
+                if (isBg(p - 1, true) && isBg(p + 1, true) && isBg(p - W, true) && isBg(p + W, true)) {
                   hasCore = true;
                 }
               }
@@ -947,7 +1639,6 @@
             }
           }
         }
-
         ctx.putImageData(imgData, 0, 0);
       }
 
@@ -955,49 +1646,69 @@
     }
 
     // -------------------------------------------------
-    // 2. GRID PRESISI 4 BARIS × N KOLOM (DEFAULT 8×4)
+    // 2. GRID PRESISI M BARIS × N KOLOM (MARGIN 4 SISI + HITUNG PUSAT BADAN)
     // -------------------------------------------------
+    function computeMedianX(colMass, lx1, lx2, totalMass) {
+      if (totalMass <= 0) return (lx1 + lx2) * 0.5;
+      const half = totalMass * 0.5;
+      let acc = 0;
+      for (let x = lx1; x <= lx2; x++) {
+        acc += colMass[x];
+        if (acc >= half) return x;
+      }
+      return (lx1 + lx2) * 0.5;
+    }
+
     function detectRowsFixedGrid(sheet, rowKeys) {
       const { canvas, data, W, H } = sheet;
-      const mLeftPct = Number(document.getElementById("mLeftPct").value) / 100;
-      const cutBotPct = Number(document.getElementById("cutBotPct").value) / 100;
-      const cols = Number(document.getElementById("gridCols").value);
+      const mTop = Number(document.getElementById("mTopPct").value) / 100;
+      const mBot = Number(document.getElementById("mBotPct").value) / 100;
+      const mLeft = Number(document.getElementById("mLeftPct").value) / 100;
+      const mRight = Number(document.getElementById("mRightPct").value) / 100;
+      const cols = clamp(Number(document.getElementById("gridCols").value) || 8, 1, 32);
 
-      const startX = Math.round(W * mLeftPct);
-      const usableW = Math.max(16, W - startX);
-      const rowH = H / rowKeys.length;
+      const startX = Math.round(W * mLeft);
+      const endX = Math.max(startX + 8, Math.round(W * (1 - mRight)));
+      const startY = Math.round(H * mTop);
+      const endY = Math.max(startY + 8, Math.round(H * (1 - mBot)));
+
+      const usableW = endX - startX;
+      const usableH = endY - startY;
+      const rowH = usableH / Math.max(1, rowKeys.length);
       const cellW = usableW / cols;
 
       const rowResults = {};
       const allDebugBoxes = [];
 
       rowKeys.forEach((key, r) => {
-        const ry1 = Math.round(r * rowH);
-        const ry2 = Math.min(H, Math.round((r + 1) * rowH - rowH * cutBotPct));
+        const ry1 = Math.round(startY + r * rowH);
+        const ry2 = Math.min(endY, Math.round(startY + (r + 1) * rowH));
         const ch = Math.max(8, ry2 - ry1);
         const frames = [];
 
         for (let c = 0; c < cols; c++) {
           const rx1 = Math.round(startX + c * cellW);
-          const rx2 = Math.min(W, Math.round(startX + (c + 1) * cellW));
+          const rx2 = Math.min(endX, Math.round(startX + (c + 1) * cellW));
           const cw = Math.max(8, rx2 - rx1);
+          const colMass = new Int32Array(cw);
 
           let lx1 = cw, ly1 = ch, lx2 = 0, ly2 = 0, mass = 0;
           for (let y = 0; y < ch; y++) {
             const gy = ry1 + y;
+            const rowOff = gy * W * 4;
             for (let x = 0; x < cw; x++) {
-              const gx = rx1 + x;
-              if (data[(gy * W + gx) * 4 + 3] > 20) {
+              if (data[rowOff + (rx1 + x) * 4 + 3] > 20) {
                 if (x < lx1) lx1 = x;
                 if (x > lx2) lx2 = x;
                 if (y < ly1) ly1 = y;
                 if (y > ly2) ly2 = y;
+                colMass[x]++;
                 mass++;
               }
             }
           }
 
-          const minMass = Math.max(15, Math.round(cw * ch * 0.00035));
+          const minMass = Math.max(12, Math.round(cw * ch * 0.00025));
           if (mass >= minMass) {
             const fc = document.createElement("canvas");
             fc.width = cw; fc.height = ch;
@@ -1007,10 +1718,11 @@
               canvas: fc,
               w: cw,
               h: ch,
+              bodyCx: computeMedianX(colMass, lx1, lx2, mass),
               relBot: Math.max(0, (ch - 1) - ly2),
               tight: { lx1, ly1, lx2, ly2, tw: lx2 - lx1 + 1, th: ly2 - ly1 + 1 },
               isCellFixed: true,
-              flip: false,
+              tr: makeDefaultTransform(),
               box: { x: rx1, y: ry1, w: cw, h: ch }
             });
             allDebugBoxes.push({ key, idx: frames.length, x: rx1, y: ry1, w: cw, h: ch });
@@ -1025,7 +1737,7 @@
     }
 
     // -------------------------------------------------
-    // 3. CONNECTED COMPONENTS & DETEKSI CERDAS (CADANGAN SHEET BERLABEL)
+    // 3. DETEKSI CERDAS OTOMATIS (SUDAH DIPERBAIKI: ANTI-GABUNG 2 BARIS!)
     // -------------------------------------------------
     function findComponents(d, W, H) {
       const total = W * H;
@@ -1073,7 +1785,7 @@
     }
 
     function cropCleanSprite(cleanCanvas, compId, d, W, H, box, bannedMask, rowBaseY) {
-      const pad = 3;
+      const pad = 2;
       const sx = Math.max(0, box.minX - pad);
       const sy = Math.max(0, box.minY - pad);
       const ex = Math.min(W, box.maxX + 1 + pad);
@@ -1086,29 +1798,43 @@
       const fctx = fc.getContext("2d");
       fctx.drawImage(cleanCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
 
-      if (bannedMask) {
-        const fd = fctx.getImageData(0, 0, sw, sh);
-        const fpx = fd.data;
-        const allowSet = box.allowIds || null;
-        for (let y = 0; y < sh; y++) {
-          const gy = sy + y;
-          for (let x = 0; x < sw; x++) {
-            const gx = sx + x;
+      const fd = fctx.getImageData(0, 0, sw, sh);
+      const fpx = fd.data;
+      const allowSet = box.allowIds || null;
+      const colMass = new Int32Array(sw);
+      let mass = 0, lx1 = sw, lx2 = 0, ly1 = sh, ly2 = 0;
+
+      for (let y = 0; y < sh; y++) {
+        const gy = sy + y;
+        for (let x = 0; x < sw; x++) {
+          const gx = sx + x;
+          const pIdx = (y * sw + x) * 4;
+          if (bannedMask) {
             const cid = compId[gy * W + gx];
             if (cid > 0 && (bannedMask[cid] === 1 || (allowSet && !allowSet.has(cid)))) {
-              fpx[(y * sw + x) * 4 + 3] = 0;
+              fpx[pIdx + 3] = 0;
             }
           }
+          if (fpx[pIdx + 3] > 20) {
+            colMass[x]++;
+            mass++;
+            if (x < lx1) lx1 = x;
+            if (x > lx2) lx2 = x;
+            if (y < ly1) ly1 = y;
+            if (y > ly2) ly2 = y;
+          }
         }
-        fctx.putImageData(fd, 0, 0);
       }
+      if (bannedMask) fctx.putImageData(fd, 0, 0);
 
+      if (mass === 0) { lx1 = 0; lx2 = sw - 1; ly1 = 0; ly2 = sh - 1; }
       return {
         canvas: fc, w: sw, h: sh,
+        bodyCx: computeMedianX(colMass, lx1, lx2, mass),
         relBot: rowBaseY != null ? Math.max(0, rowBaseY - box.maxY) : 0,
-        tight: { lx1: 0, ly1: 0, lx2: sw - 1, ly2: sh - 1, tw: sw, th: sh },
+        tight: { lx1, ly1, lx2, ly2, tw: lx2 - lx1 + 1, th: ly2 - ly1 + 1 },
         isCellFixed: false,
-        flip: false,
+        tr: makeDefaultTransform(),
         box: { x: sx, y: sy, w: sw, h: sh }
       };
     }
@@ -1120,9 +1846,9 @@
       const banned = new Uint8Array(comps.length + 1);
 
       const isMainBody = (cp) => {
-        if (cp.h >= H * 0.065 && cp.mass >= Math.max(30, total * 0.0005)) return true;
-        if (cp.w >= W * 0.025 && cp.h >= H * 0.032 && cp.avgSat >= 26 && cp.mass >= Math.max(28, total * 0.0004)) return true;
-        if (cp.avgLum >= 165 && cp.mass >= Math.max(40, total * 0.0003)) return true;
+        if (cp.h >= H * 0.05 && cp.mass >= Math.max(25, total * 0.00035)) return true;
+        if (cp.w >= W * 0.02 && cp.h >= H * 0.03 && cp.avgSat >= 24 && cp.mass >= Math.max(25, total * 0.0003)) return true;
+        if (cp.avgLum >= 165 && cp.mass >= Math.max(35, total * 0.00028)) return true;
         return false;
       };
 
@@ -1134,46 +1860,102 @@
         comps.forEach(cp => { if (cp.maxX < bodyMinX - W * 0.012) banned[cp.id] = 1; });
       }
 
-      const yOcc = new Uint8Array(H);
-      mainBodies.forEach(cp => { for (let y = cp.minY; y <= cp.maxY; y++) yOcc[y] = 1; });
+      const rowMass = new Float32Array(H);
+      let maxRowMass = 1;
+      for (let y = 0; y < H; y++) {
+        let cnt = 0;
+        const rowOff = y * W * 4;
+        for (let x = 0; x < W; x++) if (data[rowOff + x * 4 + 3] > 24) cnt++;
+        rowMass[y] = cnt;
+        if (cnt > maxRowMass) maxRowMass = cnt;
+      }
+      const emptyThr = Math.max(3, maxRowMass * 0.02);
 
       const rawBands = [];
       let inBand = false, bStart = 0;
-      const mergeGap = Math.max(3, Math.round(H * 0.022));
+      const mergeGap = Math.max(1, Math.round(H * 0.004));
       for (let y = 0; y < H; y++) {
-        if (yOcc[y] && !inBand) { inBand = true; bStart = y; }
-        else if (!yOcc[y] && inBand) {
+        const hasPx = rowMass[y] > emptyThr;
+        if (hasPx && !inBand) { inBand = true; bStart = y; }
+        else if (!hasPx && inBand) {
           let ahead = false;
-          for (let k = 1; k <= mergeGap && y + k < H; k++) if (yOcc[y + k]) { ahead = true; break; }
+          for (let k = 1; k <= mergeGap && y + k < H; k++) {
+            if (rowMass[y + k] > emptyThr) { ahead = true; break; }
+          }
           if (!ahead) { rawBands.push({ top: bStart, bot: y - 1 }); inBand = false; }
         }
       }
       if (inBand) rawBands.push({ top: bStart, bot: H - 1 });
 
-      const bands = rawBands.filter(b => (b.bot - b.top + 1) >= H * 0.052);
+      let bands = rawBands.filter(b => (b.bot - b.top + 1) >= H * 0.045);
       if (bands.length === 0) return null;
+
+      const splitBandAtValley = (b) => {
+        const bh = b.bot - b.top + 1;
+        const sTop = b.top + Math.round(bh * 0.30);
+        const sBot = b.bot - Math.round(bh * 0.30);
+        const mid = (b.top + b.bot) * 0.5;
+        let bestY = Math.round(mid), bestScore = Infinity;
+        for (let y = sTop; y <= sBot; y++) {
+          const distNorm = Math.abs(y - mid) / Math.max(1, bh);
+          const score = rowMass[y] + distNorm * 4;
+          if (score < bestScore) { bestScore = score; bestY = y; }
+        }
+        return [
+          { top: b.top, bot: bestY - 1 },
+          { top: bestY + 1, bot: b.bot }
+        ].filter(x => (x.bot - x.top + 1) >= H * 0.04);
+      };
+
+      const targetRows = rowKeys.length;
+      for (let guard = 0; guard < 6; guard++) {
+        const heights = bands.map(b => b.bot - b.top + 1).sort((a, b) => a - b);
+        const medianH = heights[Math.floor(heights.length / 2)] || H / Math.max(1, targetRows);
+        let didSplit = false;
+        const nextBands = [];
+        for (const b of bands) {
+          const bh = b.bot - b.top + 1;
+          if ((bh > medianH * 1.45) || (bands.length < targetRows && bh > medianH * 1.32)) {
+            const parts = splitBandAtValley(b);
+            if (parts.length === 2) { nextBands.push(...parts); didSplit = true; continue; }
+          }
+          nextBands.push(b);
+        }
+        bands = nextBands;
+        if (!didSplit) break;
+      }
 
       const rowResults = {};
       const allDebugBoxes = [];
 
       bands.slice(0, rowKeys.length).forEach((band, bIdx) => {
         const key = rowKeys[bIdx];
-        const bandBodies = mainBodies.filter(c => c.cy >= band.top - 4 && c.cy <= band.bot + 4);
+        const bandBodies = mainBodies.filter(c => {
+          const ov = Math.min(c.maxY, band.bot) - Math.max(c.minY, band.top);
+          return ov > 0 && (ov >= c.h * 0.45 || (c.cy >= band.top && c.cy <= band.bot));
+        });
         if (bandBodies.length === 0) return;
 
         const maxMass = Math.max(...bandBodies.map(c => c.mass));
         const anchors = bandBodies
           .filter(c => c.mass >= maxMass * 0.08 || c.avgLum >= 165)
-          .map(c => ({ minX: c.minX, maxX: c.maxX, minY: c.minY, maxY: c.maxY, mass: c.mass, allowIds: new Set([c.id]) }))
+          .map(c => ({
+            minX: c.minX, maxX: c.maxX,
+            minY: Math.max(band.top, c.minY),
+            maxY: Math.min(band.bot, c.maxY),
+            mass: c.mass, allowIds: new Set([c.id])
+          }))
           .sort((a, b) => a.minX - b.minX);
 
         const merged = [];
         anchors.forEach(an => {
           const prev = merged[merged.length - 1];
           if (prev) {
-            const ov = Math.min(prev.maxX, an.maxX) - Math.max(prev.minX, an.minX);
+            const ovX = Math.min(prev.maxX, an.maxX) - Math.max(prev.minX, an.minX);
             const minW = Math.min(prev.maxX - prev.minX + 1, an.maxX - an.minX + 1);
-            if (ov > minW * 0.25) {
+            const ovY = Math.min(prev.maxY, an.maxY) - Math.max(prev.minY, an.minY);
+            const minH = Math.min(prev.maxY - prev.minY + 1, an.maxY - an.minY + 1);
+            if (ovX > minW * 0.25 && ovY > minH * 0.2) {
               prev.minX = Math.min(prev.minX, an.minX);
               prev.maxX = Math.max(prev.maxX, an.maxX);
               prev.minY = Math.min(prev.minY, an.minY);
@@ -1185,17 +1967,17 @@
           }
           merged.push(an);
         });
+        if (merged.length === 0) return;
 
         const anchorIds = new Set();
         merged.forEach(m => m.allowIds.forEach(id => anchorIds.add(id)));
+        const medianBot = medianOf(merged.map(m => m.maxY));
         const rowBaseY = Math.max(...merged.map(m => m.maxY));
-        const medianBot = merged.map(m => m.maxY).sort((a, b) => a - b)[Math.floor(merged.length / 2)] || band.bot;
         const avgW = merged.reduce((s, m) => s + (m.maxX - m.minX + 1), 0) / Math.max(1, merged.length);
-        const nextTop = bIdx + 1 < bands.length ? bands[bIdx + 1].top : H;
 
         comps.forEach(cp => {
           if (banned[cp.id] || anchorIds.has(cp.id)) return;
-          if (cp.cy < Math.max(0, band.top - H * 0.025) || cp.cy > Math.min(nextTop - 2, band.bot + H * 0.06)) return;
+          if (cp.cy < band.top || cp.cy > band.bot) return;
           if (removeLabels && cp.h < H * 0.045 && cp.avgSat < 30 && cp.minY >= medianBot - H * 0.008 && cp.mass < maxMass * 0.14) {
             banned[cp.id] = 1; return;
           }
@@ -1208,8 +1990,8 @@
           if (nearest && bestGap <= Math.max(10, avgW * 0.6)) {
             nearest.minX = Math.min(nearest.minX, cp.minX);
             nearest.maxX = Math.max(nearest.maxX, cp.maxX);
-            nearest.minY = Math.min(nearest.minY, cp.minY);
-            nearest.maxY = Math.max(nearest.maxY, cp.maxY);
+            nearest.minY = Math.min(nearest.minY, Math.max(band.top, cp.minY));
+            nearest.maxY = Math.max(nearest.maxY, Math.min(band.bot, cp.maxY));
             nearest.allowIds.add(cp.id);
           } else { banned[cp.id] = 1; }
         });
@@ -1225,9 +2007,9 @@
     }
 
     // -------------------------------------------------
-    // 4. PROSES GAMBAR UTAMA (MODE 8×4 LENGKAP & MULTI-ARAH)
+    // 4. PROSES GAMBAR
     // -------------------------------------------------
-    function drawDetectPreview(detected, colorMap) {
+    function drawDetectPreview(detected) {
       const wrap = document.getElementById("detectWrap");
       const dcv = document.getElementById("detectCanvas");
       wrap.style.display = "block";
@@ -1236,11 +2018,11 @@
       dctx.drawImage(detected.cleanCanvas, 0, 0);
 
       const lw = Math.max(2, Math.round(detected.W / 380));
-      const fsz = Math.max(12, Math.round(detected.H / 28));
+      const fsz = Math.max(12, Math.round(detected.H / Math.max(12, 26)));
       dctx.font = `bold ${fsz}px sans-serif`;
 
       detected.allDebugBoxes.forEach(b => {
-        const col = b.empty ? "rgba(255,255,255,0.28)" : (colorMap[b.key] || "#fff");
+        const col = b.empty ? "rgba(255,255,255,0.28)" : (DIR_COLORS[b.key] || "#fff");
         dctx.lineWidth = lw;
         dctx.setLineDash(b.empty ? [6, 6] : []);
         dctx.strokeStyle = col;
@@ -1253,66 +2035,87 @@
       });
     }
 
-    function processSheet(img, mode, targetCat, resetDirMap) {
+    function cloneFrame(fr) {
+      return { ...fr, tight: fr.tight ? { ...fr.tight } : null, tr: cloneTransform(fr.tr) };
+    }
+
+    function processSheet(img, mode, targetCat, targetDir, resetDirMap) {
       const bgTol = Number(document.getElementById("bgTol").value);
       const removeHoles = document.getElementById("cleanHoles").checked;
       const removeLabels = document.getElementById("removeLabels").checked;
       const dMode = document.getElementById("detectMode").value;
-      const cols = document.getElementById("gridCols").value;
+      const cols = clamp(Number(document.getElementById("gridCols").value) || 8, 1, 32);
       const sheet = cleanSheetBackground(img, bgTol, removeHoles);
 
-      const rowKeys = mode === "full_8x4"
-        ? ["idle", "run", "attack1", "die"]
-        : ["down", "right", "left", "up"];
+      let rowKeys = [];
+      if (mode === "full_4row") rowKeys = ["idle", "run", "attack1", "die"];
+      else if (mode === "strip_single") rowKeys = [targetDir || "down"];
+      else rowKeys = ROW_LAYOUTS[document.getElementById("multiRowLayout").value] || ROW_LAYOUTS["4"];
 
       const detected = dMode === "grid_fixed"
         ? detectRowsFixedGrid(sheet, rowKeys)
         : detectRowsAuto(sheet, removeLabels, rowKeys);
 
       if (!detected || Object.keys(detected.rowResults).length === 0) {
-        setStatus("Tidak menemukan baris sprite. Coba ganti <b>Mode Pemotongan</b> atau geser <b>Toleransi Hapus BG</b>.", true);
+        setStatus("Tidak menemukan karakter. Cek <b>Mode Pemotongan</b> atau geser <b>Toleransi Hapus BG</b>.", true);
         return;
       }
 
-      const colorMap = mode === "full_8x4"
-        ? { idle: "#00e676", run: "#29b6f6", attack1: "#ffa726", die: "#e040fb" }
-        : { down: "#00e676", right: "#29b6f6", left: "#ffa726", up: "#e040fb" };
-      drawDetectPreview(detected, colorMap);
+      lastPreviewMode = mode;
+      lastPreviewRowKeys = rowKeys;
+      updateLegendUI();
+      drawDetectPreview(detected);
 
-      if (mode === "full_8x4") {
+      if (mode === "full_4row") {
         ["idle", "run", "attack1", "die"].forEach(k => {
+          delete multiDirBank[k];
+          delete multiEditRow[k];
           slotFrames[k] = detected.rowResults[k] || [];
-          slotMeta[k] = slotFrames[k].length > 0 ? `Dari Sheet ${cols}×4` : "";
+          slotMeta[k] = slotFrames[k].length > 0 ? `Sheet ${cols}×4` : "";
           if (resetDirMap && slotFrames[k].length > 0) {
-            dirMap[k] = {
-              down:  { idx: 0, flip: false },
-              right: { idx: 0, flip: false },
-              left:  { idx: 0, flip: true },
-              up:    { idx: 0, flip: false }
-            };
+            ALL_DIR_KEYS.forEach(dk => {
+              dirMap[k][dk].idx = 0;
+              dirMap[k][dk].srcOverride = "";
+              dirMap[k][dk].tr = makeDefaultTransform();
+            });
           }
         });
-        slotFrames.attack2 = slotFrames.attack1.map(fr => ({ ...fr }));
+        slotFrames.attack2 = slotFrames.attack1.map(fr => cloneFrame(fr));
         slotMeta.attack2 = slotFrames.attack1.length > 0 ? "Auto dari attack1" : "";
 
         const counts = ["idle", "run", "attack1", "die"].map(k => slotFrames[k].length);
         setStatus(
-          `✅ Sheet ${cols}×4 terpotong rapi! <strong>IDLE: ${counts[0]}f</strong> • <strong>RUN: ${counts[1]}f</strong> • <strong>ATTACK: ${counts[2]}f</strong> • <strong>DIE: ${counts[3]}f</strong>. Semua frame asli aktif!`,
+          `✅ Sheet ${cols}×4 terpotong! <strong>IDLE: ${counts[0]}f</strong> • <strong>RUN: ${counts[1]}f</strong> • <strong>ATTACK: ${counts[2]}f</strong> • <strong>DIE: ${counts[3]}f</strong>.`,
+          false
+        );
+      } else if (mode === "strip_single") {
+        const cat = targetCat || "attack1";
+        const dir = targetDir || "down";
+        const resFrames = detected.rowResults[dir] || [];
+        if (!multiDirBank[cat]) multiDirBank[cat] = {};
+        multiDirBank[cat][dir] = resFrames;
+        multiEditRow[cat] = dir;
+        slotFrames[cat] = resFrames.map(fr => cloneFrame(fr));
+        slotMeta[cat] = `Strip ${resFrames.length}f`;
+        setStatus(
+          `🎞️ Strip <strong>${cat}_${dir}.png</strong> tersimpan (${resFrames.length} frame input). Upload arah lain di atas atau langsung unduh!`,
           false
         );
       } else {
-        const cat = targetCat || "run";
-        const down = detected.rowResults.down || [];
-        const right = detected.rowResults.right || down;
-        const left = detected.rowResults.left || right;
-        const up = detected.rowResults.up || down;
-        multiDirBank[cat] = { down, right, left, up };
-        slotFrames[cat] = right.length > 0 ? right.map(fr => ({ ...fr })) : down.map(fr => ({ ...fr }));
-        slotMeta[cat] = `4-Arah Asli (${cols}×4)`;
-        setStatus(
-          `🧭 Sheet 4-arah untuk <strong>${cat}/</strong> tersimpan! <strong>down: ${down.length}f</strong> • <strong>right: ${right.length}f</strong> • <strong>left: ${left.length}f</strong> • <strong>up: ${up.length}f</strong>. Skala 4 arah otomatis dikunci sama.`,
-          false
-        );
+        const cat = targetCat || "attack1";
+        const bank = {};
+        rowKeys.forEach(rk => {
+          if (detected.rowResults[rk] && detected.rowResults[rk].length > 0) {
+            bank[rk] = detected.rowResults[rk];
+          }
+        });
+        multiDirBank[cat] = bank;
+        multiEditRow[cat] = Object.keys(bank)[0] || rowKeys[0];
+        const refRow = bank.down || bank.s || bank.right || bank.e || Object.values(bank)[0] || [];
+        slotFrames[cat] = refRow.map(fr => cloneFrame(fr));
+        slotMeta[cat] = `${rowKeys.length} Baris (${cols}×${rowKeys.length})`;
+        const summary = rowKeys.map(rk => `${rk}: ${(bank[rk] || []).length}f`).join(" • ");
+        setStatus(`🧭 Multi-Arah <strong>${cat}/</strong> siap! <strong>${summary}</strong>.`, false);
       }
 
       renderSlotsUI();
@@ -1338,7 +2141,7 @@
           im.src = u;
         });
         const sh = cleanSheetBackground(img, bgTol, removeHoles);
-        if (files.length === 1 && img.naturalWidth / Math.max(1, img.naturalHeight) > 2.2) {
+        if (files.length === 1 && img.naturalWidth / Math.max(1, img.naturalHeight) > 2.0) {
           const det = document.getElementById("detectMode").value === "grid_fixed"
             ? detectRowsFixedGrid(sh, [slotKey])
             : detectRowsAuto(sh, false, [slotKey]);
@@ -1351,15 +2154,17 @@
           fc.width = sh.W; fc.height = sh.H;
           fc.getContext("2d").drawImage(sh.canvas, 0, 0);
           newFrames.push({
-            canvas: fc, w: sh.W, h: sh.H, relBot: 0,
+            canvas: fc, w: sh.W, h: sh.H, bodyCx: sh.W * 0.5, relBot: 0,
             tight: { lx1: 0, ly1: 0, lx2: sh.W - 1, ly2: sh.H - 1, tw: sh.W, th: sh.H },
-            isCellFixed: false, flip: false
+            isCellFixed: false,
+            tr: makeDefaultTransform()
           });
         }
       }
 
       if (newFrames.length > 0) {
         delete multiDirBank[slotKey];
+        delete multiEditRow[slotKey];
         slotFrames[slotKey] = newFrames;
         slotMeta[slotKey] = "Upload Manual";
         renderSlotsUI();
@@ -1368,27 +2173,105 @@
     }
 
     // -------------------------------------------------
-    // 5. BUILDER STRIP (LOCK SCALE & FULL REAL FRAMES)
+    // 5. NORMALISASI FRAME COUNT & PEMBUAT STRIP PADDING LEGA
     // -------------------------------------------------
-    function computeGlobalMetrics(frameGroups) {
+    function resampleFrames(frames, targetCountVal, slotKey) {
+      if (!frames || frames.length === 0) return [];
+      if (slotKey === "die" || targetCountVal === "asli") return frames;
+      const targetN = Number(targetCountVal);
+      if (!targetN || targetN < 1 || targetN === frames.length) return frames;
+      if (frames.length === 1) return Array.from({ length: targetN }, () => frames[0]);
+
+      const out = [];
+      const isLoopAction = (slotKey === "idle" || slotKey === "run");
+      for (let i = 0; i < targetN; i++) {
+        const idx = isLoopAction
+          ? Math.floor((i * frames.length) / targetN)
+          : Math.round((i * (frames.length - 1)) / Math.max(1, targetN - 1));
+        out.push(frames[clamp(idx, 0, frames.length - 1)]);
+      }
+      return out;
+    }
+
+    function getAnchorX(f, alignMode) {
+      if (alignMode === "body_center" && f.bodyCx != null) return f.bodyCx;
+      if (alignMode === "bbox_center" && f.tight) return (f.tight.lx1 + f.tight.lx2) * 0.5;
+      return f.w * 0.5;
+    }
+
+    function computeGlobalMetrics(frameGroups, alignMode) {
       const fixed = [];
       frameGroups.forEach(arr => (arr || []).forEach(f => { if (f.isCellFixed && f.tight) fixed.push(f); }));
       if (fixed.length === 0) return null;
 
-      const refW = fixed[0].w;
-      const halfCW = refW * 0.5;
-      let uMinX = refW, uMaxX = 0, uMinY = fixed[0].h, uMaxY = 0;
+      let uMinY = Infinity, uMaxY = -Infinity, maxHalfW = 1;
+      const ly2Arr = [];
+      const thArr = [];
+
       fixed.forEach(f => {
-        const offX = (refW - f.w) * 0.5;
-        const lx1 = f.tight.lx1 + offX;
-        const lx2 = f.tight.lx2 + offX;
-        if (lx1 < uMinX) uMinX = lx1;
-        if (lx2 > uMaxX) uMaxX = lx2;
+        const ax = getAnchorX(f, alignMode);
         if (f.tight.ly1 < uMinY) uMinY = f.tight.ly1;
         if (f.tight.ly2 > uMaxY) uMaxY = f.tight.ly2;
+        ly2Arr.push(f.tight.ly2);
+        thArr.push(f.tight.th);
+        maxHalfW = Math.max(maxHalfW, Math.abs(f.tight.lx1 - ax), Math.abs(f.tight.lx2 - ax));
       });
-      const maxHalfW = Math.max(Math.abs(uMinX - halfCW), Math.abs(uMaxX - halfCW), (uMaxX - uMinX + 1) * 0.5);
-      return { refW, halfCW, maxHalfW, uMinY, uMaxY };
+
+      return {
+        uMinY,
+        uMaxY,
+        refFootY: medianOf(ly2Arr),
+        refBodyH: Math.max(8, medianOf(thArr)),
+        maxHalfW
+      };
+    }
+
+    function drawTransformedSprite(ctx, f, srcAnchorX, cx, drawY, dw, dh, scale, outSize, bounceY, tr, destFootYOverride) {
+      const midY = drawY + ((f.tight ? (f.tight.ly1 + f.tight.ly2) * 0.5 : f.h * 0.5) * scale);
+      const footY = destFootYOverride != null ? destFootYOverride : (drawY + (f.tight ? f.tight.ly2 * scale : dh));
+      const useCenter = (tr.rotDeg !== 0 || tr.flipY);
+      const pivotY = useCenter ? midY : footY;
+      const sx = (tr.flipX ? -1 : 1) * tr.scaleMul * tr.scaleXMul;
+      const sy = (tr.flipY ? -1 : 1) * tr.scaleMul;
+      const kx = tr.skewX ? Math.tan((tr.skewX * Math.PI) / 180) : 0;
+      const ky = tr.skewY ? Math.tan((tr.skewY * Math.PI) / 180) : 0;
+
+      ctx.save();
+      if (Math.abs(tr.brightness - 1) > 0.01) {
+        ctx.filter = `brightness(${tr.brightness.toFixed(2)}) saturate(${tr.brightness < 0.94 ? 0.92 : 1})`;
+      }
+      ctx.translate(cx + tr.offX * outSize, bounceY + tr.offY * outSize + pivotY);
+      if (tr.rotDeg !== 0) ctx.rotate((tr.rotDeg * Math.PI) / 180);
+      ctx.scale(sx, sy);
+      if (kx !== 0 || ky !== 0) ctx.transform(1, ky, kx, 1, 0, 0);
+      ctx.drawImage(f.canvas, -srcAnchorX * scale, drawY - pivotY, dw, dh);
+      ctx.restore();
+    }
+
+    function drawThumbPreview(cv, f, smoothHD) {
+      const S = cv.width;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, S, S);
+      ctx.imageSmoothingEnabled = smoothHD;
+      if (smoothHD) ctx.imageSmoothingQuality = "high";
+      const t = f.tight || { lx1: 0, ly1: 0, tw: f.w, th: f.h };
+      const pad = 6;
+      const sc = Math.min((S - pad * 2) / Math.max(1, t.tw), (S - pad * 2) / Math.max(1, t.th));
+      const dw = t.tw * sc, dh = t.th * sc;
+      const tr = combineTransforms(ensureFrameTr(f), null, {});
+      const kx = tr.skewX ? Math.tan((tr.skewX * Math.PI) / 180) : 0;
+      const ky = tr.skewY ? Math.tan((tr.skewY * Math.PI) / 180) : 0;
+
+      ctx.save();
+      if (Math.abs(tr.brightness - 1) > 0.01) {
+        ctx.filter = `brightness(${tr.brightness.toFixed(2)}) saturate(${tr.brightness < 0.94 ? 0.92 : 1})`;
+      }
+      ctx.translate(S * 0.5 + tr.offX * S, S * 0.5 + tr.offY * S);
+      if (tr.rotDeg !== 0) ctx.rotate((tr.rotDeg * Math.PI) / 180);
+      ctx.scale((tr.flipX ? -1 : 1) * tr.scaleMul * tr.scaleXMul, (tr.flipY ? -1 : 1) * tr.scaleMul);
+      if (kx !== 0 || ky !== 0) ctx.transform(1, ky, kx, 1, 0, 0);
+      ctx.drawImage(f.canvas, t.lx1, t.ly1, t.tw, t.th, -dw * 0.5, -dh * 0.5, dw, dh);
+      ctx.restore();
     }
 
     function buildSequenceStrip(frames, outSize, smoothHD, opts = {}) {
@@ -1400,69 +2283,70 @@
       ctx.imageSmoothingEnabled = smoothHD;
       if (smoothHD) ctx.imageSmoothingQuality = "high";
 
+      const fillFrac = clamp((opts.charFillPct ?? 50) / 100, 0.25, 0.94);
+      const footFrac = clamp((opts.footPosPct ?? 72) / 100, 0.50, 0.95);
+      const alignMode = opts.alignMode || "body_center";
+      const edge = Math.max(2, outSize * 0.03);
+      const destFootY = outSize * footFrac;
+
       const useFixed = opts.lockScale && frames.every(f => f.isCellFixed && f.tight);
+
       if (useFixed) {
-        const m = opts.globalMetrics || computeGlobalMetrics([frames]);
-        const localMinY = Math.min(...frames.map(f => f.tight.ly1));
-        const localMaxY = Math.max(...frames.map(f => f.tight.ly2));
-        const localHalfW = Math.max(
-          ...frames.map(f => Math.max(Math.abs(f.tight.lx1 - f.w * 0.5), Math.abs(f.tight.lx2 - f.w * 0.5)))
-        );
+        const m = opts.globalMetrics || computeGlobalMetrics([frames], alignMode);
+        const refFootY = opts.isDie ? m.uMaxY : m.refFootY;
+        const refBodyH = Math.max(8, m.refBodyH);
 
-        const maxHalfW = Math.max(m.maxHalfW, localHalfW);
-        const topY = Math.min(m.uMinY, localMinY);
-        const botY = Math.max(m.uMaxY, localMaxY);
-        const spanW = Math.max(8, maxHalfW * 2);
-        const spanH = Math.max(8, botY - topY + 1);
-        const scale = Math.min((outSize * 0.88) / spanW, (outSize * 0.88) / spanH);
+        let scale = (outSize * fillFrac) / refBodyH;
+        const above = Math.max(1, refFootY - m.uMinY);
+        const below = Math.max(0, m.uMaxY - refFootY);
+        scale = Math.min(scale, (destFootY - edge) / above);
+        if (below > 1) scale = Math.min(scale, ((outSize - edge) - destFootY) / below);
+        scale = Math.min(scale, (outSize * 0.5 - edge) / Math.max(1, m.maxHalfW));
 
-        const destFootY = outSize * 0.90;
-        let drawY = Math.min(destFootY - m.uMaxY * scale, outSize * 0.94 - botY * scale);
-        drawY = Math.max(outSize * 0.03 - topY * scale, drawY);
+        const drawY = destFootY - refFootY * scale;
 
         frames.forEach((f, i) => {
-          const totalFlip = Boolean(opts.flipX) !== Boolean(f.flip);
+          const perAngle = opts.perFrameExtra ? opts.perFrameExtra(i, n) : null;
+          const tr = combineTransforms(ensureFrameTr(f), opts.dirTr, { ...opts.extraTr, ...(perAngle || {}) });
           const cx = i * outSize + outSize * 0.5;
-          const dw = f.w * scale;
-          const dh = f.h * scale;
-          const bounceY = opts.addBounce ? -Math.abs(Math.sin((i / n) * Math.PI * 2)) * outSize * 0.045 : 0;
-
-          ctx.save();
-          if (opts.tintDark) ctx.filter = "brightness(0.86) saturate(0.92)";
-          ctx.translate(cx, bounceY);
-          if (totalFlip) ctx.scale(-1, 1);
-          ctx.drawImage(f.canvas, -dw * 0.5, drawY, dw, dh);
-          ctx.restore();
+          const ax = getAnchorX(f, alignMode);
+          const bounceY = opts.addBounce ? -Math.abs(Math.sin((i / n) * Math.PI * 2)) * outSize * 0.04 : 0;
+          drawTransformedSprite(ctx, f, ax, cx, drawY, f.w * scale, f.h * scale, scale, outSize, bounceY, tr, destFootY);
         });
       } else {
-        const maxH = Math.max(10, ...frames.map(f => f.h));
-        const maxW = Math.max(10, ...frames.map(f => f.w));
-        const maxRel = opts.useRelativeY ? Math.max(0, ...frames.map(f => f.relBot || 0)) : 0;
-        const scale = Math.min((outSize * 0.80) / (maxH + maxRel * 0.65), (outSize * 0.84) / maxW);
-        const baseFootY = Math.round(outSize * 0.90);
+        const refLift = opts.isDie ? 0 : medianOf(frames.map(f => f.relBot || 0));
+        const refBodyH = Math.max(8, medianOf(frames.map(f => f.h)));
+        let maxAbove = 1, maxBelow = Math.max(0, refLift), maxHalfW = 1;
+        frames.forEach(f => {
+          const ax = getAnchorX(f, alignMode);
+          const lift = opts.useRelativeY ? (f.relBot || 0) : 0;
+          const above = f.h + lift - (opts.useRelativeY ? refLift : 0);
+          if (above > maxAbove) maxAbove = above;
+          maxHalfW = Math.max(maxHalfW, Math.abs(0 - ax), Math.abs(f.w - ax));
+        });
+
+        let scale = (outSize * fillFrac) / refBodyH;
+        scale = Math.min(scale, (destFootY - edge) / maxAbove);
+        if (maxBelow > 1) scale = Math.min(scale, ((outSize - edge) - destFootY) / maxBelow);
+        scale = Math.min(scale, (outSize * 0.5 - edge) / maxHalfW);
 
         frames.forEach((f, i) => {
-          const dw = f.w * scale;
-          const dh = f.h * scale;
-          const lift = opts.useRelativeY ? (f.relBot || 0) * scale * 0.82 : 0;
-          const bounceY = opts.addBounce ? -Math.abs(Math.sin((i / n) * Math.PI * 2)) * outSize * 0.045 : 0;
-          const drawY = Math.max(outSize * 0.04, baseFootY - lift - dh) + bounceY;
-          const totalFlip = Boolean(opts.flipX) !== Boolean(f.flip);
-
-          ctx.save();
-          if (opts.tintDark) ctx.filter = "brightness(0.86) saturate(0.92)";
-          ctx.translate(i * outSize + outSize * 0.5, 0);
-          if (totalFlip) ctx.scale(-1, 1);
-          ctx.drawImage(f.canvas, -dw * 0.5, drawY, dw, dh);
-          ctx.restore();
+          const perAngle = opts.perFrameExtra ? opts.perFrameExtra(i, n) : null;
+          const tr = combineTransforms(ensureFrameTr(f), opts.dirTr, { ...opts.extraTr, ...(perAngle || {}) });
+          const cx = i * outSize + outSize * 0.5;
+          const ax = getAnchorX(f, alignMode);
+          const lift = opts.useRelativeY ? ((f.relBot || 0) - refLift) : 0;
+          const drawY = destFootY - (f.h + lift) * scale;
+          const bounceY = opts.addBounce ? -Math.abs(Math.sin((i / n) * Math.PI * 2)) * outSize * 0.04 : 0;
+          drawTransformedSprite(ctx, f, ax, cx, drawY, f.w * scale, f.h * scale, scale, outSize, bounceY, tr, destFootY - lift * scale);
         });
       }
 
       return { canvas: strip, count: n };
     }
 
-    function buildSinglePoseStrip(frame, action, flipX, outSize, smoothHD, tintDark) {
-      const n = 8;
+    function buildSinglePoseStrip(frame, action, dirTr, outSize, smoothHD, opts = {}) {
+      const n = Number(opts.targetN) || 8;
       const strip = document.createElement("canvas");
       strip.width = outSize * n;
       strip.height = outSize;
@@ -1470,102 +2354,341 @@
       ctx.imageSmoothingEnabled = smoothHD;
       if (smoothHD) ctx.imageSmoothingQuality = "high";
 
-      const scale = Math.min((outSize * 0.78) / Math.max(8, frame.h), (outSize * 0.78) / Math.max(8, frame.w));
-      const dw = frame.w * scale;
-      const dh = frame.h * scale;
-      const footY = Math.round(outSize * 0.89);
-      const totalFlip = Boolean(flipX) !== Boolean(frame.flip);
-      const fDir = totalFlip ? -1 : 1;
+      const fillFrac = clamp((opts.charFillPct ?? 50) / 100, 0.25, 0.90);
+      const footFrac = clamp((opts.footPosPct ?? 72) / 100, 0.50, 0.95);
+      const alignMode = opts.alignMode || "body_center";
+      const ax = getAnchorX(frame, alignMode);
+      const th = frame.tight ? frame.tight.th : frame.h;
+      const scale = Math.min((outSize * fillFrac) / Math.max(8, th), (outSize * 0.44) / Math.max(8, Math.max(ax, frame.w - ax)));
+      const dw = frame.w * scale, dh = frame.h * scale;
+      const footY = outSize * footFrac;
+      const footLocal = frame.tight ? frame.tight.ly2 * scale : dh;
+      const tr = combineTransforms(ensureFrameTr(frame), dirTr, opts.extraTr || {});
+      const fDir = tr.flipX ? -1 : 1;
+      const kx = tr.skewX ? Math.tan((tr.skewX * Math.PI) / 180) : 0;
+      const ky = tr.skewY ? Math.tan((tr.skewY * Math.PI) / 180) : 0;
+      const useCenter = (tr.rotDeg !== 0 || tr.flipY);
+      const midOffset = -footLocal * 0.5;
 
       for (let i = 0; i < n; i++) {
-        const t = i / n;
-        const ph = t * Math.PI * 2;
+        const t = i / n, ph = t * Math.PI * 2;
         let ox = 0, oy = 0, sx = 1, sy = 1, tilt = 0;
-
         if (action === "idle") {
-          const b = Math.sin(ph);
-          sx = 1 - b * 0.024; sy = 1 + b * 0.032; tilt = b * 0.015;
+          const b = Math.sin(ph); sx = 1 - b * 0.022; sy = 1 + b * 0.03; tilt = b * 0.012;
         } else if (action === "run") {
           const s = Math.sin(ph), b = Math.abs(s);
-          oy = -b * outSize * 0.068;
-          sx = 1 + (0.045 - b * 0.08); sy = 1 - (0.045 - b * 0.08);
-          tilt = s * 0.055 + fDir * 0.055;
+          oy = -b * outSize * 0.055;
+          sx = 1 + (0.04 - b * 0.07); sy = 1 - (0.04 - b * 0.07);
+          tilt = s * 0.05 + fDir * 0.05;
         } else if (action === "attack1" || action === "attack2") {
           const heavy = action === "attack2";
           if (t < 0.34) {
             const k = t / 0.34;
-            ox = -fDir * outSize * (heavy ? 0.055 : 0.04) * k;
-            tilt = -fDir * (heavy ? 0.13 : 0.09) * k;
+            ox = -fDir * outSize * (heavy ? 0.045 : 0.035) * k;
+            tilt = -fDir * (heavy ? 0.12 : 0.08) * k;
           } else if (t < 0.65) {
             const e = Math.sin(((t - 0.34) / 0.31) * Math.PI * 0.5);
-            ox = fDir * outSize * (heavy ? 0.09 : 0.065) * e;
-            tilt = fDir * (heavy ? 0.16 : 0.11) * e;
+            ox = fDir * outSize * (heavy ? 0.075 : 0.055) * e;
+            tilt = fDir * (heavy ? 0.14 : 0.10) * e;
           } else {
             const rem = 1 - smoothstep(0.65, 1, t);
-            ox = fDir * outSize * (heavy ? 0.09 : 0.065) * rem;
-            tilt = fDir * (heavy ? 0.16 : 0.11) * rem;
+            ox = fDir * outSize * (heavy ? 0.075 : 0.055) * rem;
+            tilt = fDir * (heavy ? 0.14 : 0.10) * rem;
           }
         }
-
         ctx.save();
-        if (tintDark) ctx.filter = "brightness(0.86) saturate(0.92)";
-        ctx.translate(i * outSize + outSize * 0.5 + ox, footY + oy);
-        ctx.rotate(tilt);
-        ctx.scale(totalFlip ? -sx : sx, sy);
-        ctx.drawImage(frame.canvas, -dw * 0.5, -dh, dw, dh);
+        if (Math.abs(tr.brightness - 1) > 0.01) {
+          ctx.filter = `brightness(${tr.brightness.toFixed(2)}) saturate(${tr.brightness < 0.94 ? 0.92 : 1})`;
+        }
+        ctx.translate(i * outSize + outSize * 0.5 + ox + tr.offX * outSize, footY + oy + tr.offY * outSize + (useCenter ? midOffset : 0));
+        ctx.rotate(tilt + (tr.rotDeg * Math.PI) / 180);
+        ctx.scale((tr.flipX ? -sx : sx) * tr.scaleMul * tr.scaleXMul, (tr.flipY ? -sy : sy) * tr.scaleMul);
+        if (kx !== 0 || ky !== 0) ctx.transform(1, ky, kx, 1, 0, 0);
+        ctx.drawImage(frame.canvas, -ax * scale, -footLocal - (useCenter ? midOffset : 0), dw, dh);
         ctx.restore();
       }
       return { canvas: strip, count: n };
     }
 
+    function computeTurnaroundExtra(deg, style) {
+      if (style === "spin_2d") return { rotDeg: deg };
+      const rad = (deg * Math.PI) / 180;
+      const flipX = Math.sin(rad) < -0.02;
+      const widthScale = 0.84 + 0.16 * Math.abs(Math.cos(rad));
+      const rearFactor = Math.cos(rad) < -0.15 ? 0.82 + 0.18 * (1 + Math.cos(rad)) : 1;
+      const skewY = Math.sin(rad * 2) * 5;
+      return { flipX, scaleXMul: widthScale, brightness: clamp(rearFactor, 0.78, 1), skewY };
+    }
+
+    function getIsoDiagHint(dirKey) {
+      switch (dirKey) {
+        case "se": case "sw": return { skewX: -3, skewY: 4, scaleXMul: 0.97 };
+        case "ne": case "nw": return { skewX: 3, skewY: -3, scaleXMul: 0.96, brightness: 0.90 };
+        case "n": return { brightness: 0.84 };
+        default: return {};
+      }
+    }
+
+    function resolveDirFramesFromMulti(multi, targetDir, autoMirrorLeft, srcOverride) {
+      if (!multi) return null;
+      if (srcOverride && multi[srcOverride]?.length) {
+        return { frames: multi[srcOverride], autoFlip: false, srcLabel: `baris:${srcOverride}`, isNative: srcOverride === targetDir };
+      }
+      if (autoMirrorLeft) {
+        if (targetDir === "left" && multi.right?.length) return { frames: multi.right, autoFlip: true, srcLabel: "mirror right", isNative: true };
+        if (targetDir === "w" && multi.e?.length) return { frames: multi.e, autoFlip: true, srcLabel: "mirror e", isNative: true };
+        if (targetDir === "sw" && multi.se?.length) return { frames: multi.se, autoFlip: true, srcLabel: "mirror se", isNative: true };
+        if (targetDir === "nw" && multi.ne?.length) return { frames: multi.ne, autoFlip: true, srcLabel: "mirror ne", isNative: true };
+      }
+      if (multi[targetDir]?.length) {
+        return { frames: multi[targetDir], autoFlip: false, srcLabel: `asli:${targetDir}`, isNative: true };
+      }
+      const crossMap = {
+        s:  [{ k: "down", flip: false }, { k: "se", flip: false }, { k: "e", flip: false }],
+        e:  [{ k: "right", flip: false }, { k: "se", flip: false }],
+        w:  autoMirrorLeft ? [{ k: "e", flip: true }, { k: "right", flip: true }, { k: "left", flip: false }] : [{ k: "left", flip: false }, { k: "e", flip: true }, { k: "right", flip: true }],
+        n:  [{ k: "up", flip: false }, { k: "ne", flip: false }],
+        se: [{ k: "right", flip: false }, { k: "down", flip: false }, { k: "s", flip: false }],
+        sw: autoMirrorLeft ? [{ k: "se", flip: true }, { k: "e", flip: true }, { k: "right", flip: true }, { k: "left", flip: false }] : [{ k: "left", flip: false }, { k: "se", flip: true }, { k: "right", flip: true }],
+        ne: [{ k: "up", flip: false }, { k: "right", flip: false }, { k: "n", flip: false }],
+        nw: autoMirrorLeft ? [{ k: "ne", flip: true }, { k: "n", flip: true }, { k: "up", flip: true }, { k: "left", flip: false }] : [{ k: "left", flip: false }, { k: "ne", flip: true }, { k: "up", flip: true }],
+        down:  [{ k: "s", flip: false }, { k: "se", flip: false }],
+        right: [{ k: "e", flip: false }, { k: "se", flip: false }],
+        left:  autoMirrorLeft ? [{ k: "right", flip: true }, { k: "e", flip: true }, { k: "w", flip: false }] : [{ k: "w", flip: false }, { k: "right", flip: true }, { k: "e", flip: true }],
+        up:    [{ k: "n", flip: false }, { k: "ne", flip: false }]
+      };
+      for (const c of (crossMap[targetDir] || [])) {
+        if (multi[c.k]?.length) {
+          return { frames: multi[c.k], autoFlip: c.flip, srcLabel: `dari ${c.k}${c.flip ? "⇄" : ""}`, isNative: false };
+        }
+      }
+      return null;
+    }
+
     // -------------------------------------------------
-    // 6. UI SLOT & BANGUN OUTPUT ZIP
+    // 6. MODAL EDITOR ARAH
+    // -------------------------------------------------
+    function buildCompassButtons() {
+      const grid = document.getElementById("tfCompassGrid");
+      grid.innerHTML = "";
+      COMPASS_CELLS.forEach(cell => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "comp-btn" + (cell.k === "RESET" ? " center" : "");
+        if (cell.k === "RESET") {
+          b.innerHTML = `${cell.icon}<br>0°`;
+          b.onclick = () => { if (!tfContext) return; tfContext.workingTr = makeDefaultTransform(); syncTfControlsFromWorking(); };
+        } else if (tfCompassMode === "stand") {
+          b.innerHTML = `${cell.icon}<br>${cell.k}`;
+          b.onclick = () => {
+            if (!tfContext) return;
+            tfContext.workingTr = { ...makeDefaultTransform(), ...STAND_PRESETS[cell.k] };
+            syncTfControlsFromWorking();
+          };
+        } else {
+          const deg = SPIN_ANGLES[cell.k];
+          b.innerHTML = `${cell.icon}<br>${deg}°`;
+          b.onclick = () => {
+            if (!tfContext) return;
+            tfContext.workingTr.rotDeg = deg;
+            tfContext.workingTr.presetTag = `${deg}°`;
+            syncTfControlsFromWorking();
+          };
+        }
+        grid.appendChild(b);
+      });
+    }
+
+    function syncTfControlsFromWorking() {
+      if (!tfContext) return;
+      const tr = tfContext.workingTr;
+      document.getElementById("tfRotRange").value = String(Math.round(tr.rotDeg || 0));
+      document.getElementById("tfRotVal").textContent = `${Math.round(tr.rotDeg || 0)}°`;
+      document.getElementById("tfSkewXRange").value = String(Math.round(tr.skewX || 0));
+      document.getElementById("tfSkewXVal").textContent = `${Math.round(tr.skewX || 0)}°`;
+      document.getElementById("tfSkewYRange").value = String(Math.round(tr.skewY || 0));
+      document.getElementById("tfSkewYVal").textContent = `${Math.round(tr.skewY || 0)}°`;
+      const sxp = Math.round((tr.scaleXMul ?? 1) * 100);
+      document.getElementById("tfScaleXRange").value = String(sxp);
+      document.getElementById("tfScaleXVal").textContent = `${sxp}%`;
+      const sp = Math.round((tr.scaleMul ?? 1) * 100);
+      document.getElementById("tfScaleRange").value = String(sp);
+      document.getElementById("tfScaleVal").textContent = `${sp}%`;
+      const bp = Math.round((tr.brightness ?? 1) * 100);
+      document.getElementById("tfBrightRange").value = String(bp);
+      document.getElementById("tfBrightVal").textContent = `${bp}%`;
+      const oxp = Math.round((tr.offX || 0) * 100);
+      document.getElementById("tfOffXRange").value = String(oxp);
+      document.getElementById("tfOffXVal").textContent = `${oxp}%`;
+      const oyp = Math.round((tr.offY || 0) * 100);
+      document.getElementById("tfOffYRange").value = String(oyp);
+      document.getElementById("tfOffYVal").textContent = `${oyp}%`;
+      document.getElementById("tfFlipXBtn").classList.toggle("active", Boolean(tr.flip));
+      document.getElementById("tfFlipYBtn").classList.toggle("active", Boolean(tr.flipY));
+      renderTfPreview();
+    }
+
+    function renderTfPreview() {
+      if (!tfContext || !tfContext.frameRef) return;
+      const cv = document.getElementById("tfPreviewCv");
+      const S = cv.width, ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, S, S);
+      const footY = S * (Number(document.getElementById("footPosPct").value) / 100);
+      ctx.strokeStyle = "rgba(255,213,79,0.32)";
+      ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(S * 0.5, 0); ctx.lineTo(S * 0.5, S);
+      ctx.moveTo(0, footY); ctx.lineTo(S, footY);
+      ctx.stroke(); ctx.setLineDash([]);
+
+      const f = tfContext.frameRef;
+      const t = f.tight || { lx1: 0, ly1: 0, ly2: f.h - 1, tw: f.w, th: f.h };
+      const fillF = Number(document.getElementById("charFillPct").value) / 100;
+      const sc = Math.min((S * fillF) / Math.max(8, t.th), (S * 0.8) / Math.max(8, t.tw));
+      const drawY = footY - t.ly2 * sc;
+      const ax = getAnchorX(f, document.getElementById("alignMode").value);
+      const tr = combineTransforms(tfContext.workingTr, null, {});
+      drawTransformedSprite(ctx, f, ax, S * 0.5, drawY, f.w * sc, f.h * sc, sc, S, 0, tr, footY);
+    }
+
+    function openTransformModal(cfg) {
+      tfContext = { ...cfg, workingTr: cloneTransform(cfg.initialTr), backupTr: cloneTransform(cfg.initialTr) };
+      document.getElementById("tfTitle").textContent = cfg.title;
+      document.getElementById("tfSub").innerHTML = cfg.sub;
+      document.getElementById("tfApplyAllBtn").style.display = cfg.type === "frame" ? "inline-block" : "none";
+      buildCompassButtons();
+      syncTfControlsFromWorking();
+      document.getElementById("tfModal").classList.add("open");
+    }
+    function closeTransformModal() {
+      document.getElementById("tfModal").classList.remove("open");
+      tfContext = null;
+    }
+
+    document.getElementById("tfModeStandBtn").onclick = () => {
+      tfCompassMode = "stand";
+      document.getElementById("tfModeStandBtn").classList.add("active");
+      document.getElementById("tfModeSpinBtn").classList.remove("active");
+      buildCompassButtons();
+    };
+    document.getElementById("tfModeSpinBtn").onclick = () => {
+      tfCompassMode = "spin";
+      document.getElementById("tfModeSpinBtn").classList.add("active");
+      document.getElementById("tfModeStandBtn").classList.remove("active");
+      buildCompassButtons();
+    };
+    document.getElementById("tfFlipXBtn").onclick = () => { if (!tfContext) return; tfContext.workingTr.flip = !tfContext.workingTr.flip; syncTfControlsFromWorking(); };
+    document.getElementById("tfFlipYBtn").onclick = () => { if (!tfContext) return; tfContext.workingTr.flipY = !tfContext.workingTr.flipY; syncTfControlsFromWorking(); };
+    document.querySelectorAll("[data-rotstep]").forEach(btn => {
+      btn.onclick = () => {
+        if (!tfContext) return;
+        const step = Number(btn.getAttribute("data-rotstep"));
+        tfContext.workingTr.rotDeg = (((tfContext.workingTr.rotDeg || 0) + step) % 360 + 360) % 360;
+        syncTfControlsFromWorking();
+      };
+    });
+    [
+      ["tfRotRange", v => { tfContext.workingTr.rotDeg = Number(v); tfContext.workingTr.presetTag = ""; }],
+      ["tfSkewXRange", v => { tfContext.workingTr.skewX = Number(v); tfContext.workingTr.presetTag = ""; }],
+      ["tfSkewYRange", v => { tfContext.workingTr.skewY = Number(v); tfContext.workingTr.presetTag = ""; }],
+      ["tfScaleXRange", v => { tfContext.workingTr.scaleXMul = Number(v) / 100; }],
+      ["tfScaleRange", v => { tfContext.workingTr.scaleMul = Number(v) / 100; }],
+      ["tfBrightRange", v => { tfContext.workingTr.brightness = Number(v) / 100; }],
+      ["tfOffXRange", v => { tfContext.workingTr.offX = Number(v) / 100; }],
+      ["tfOffYRange", v => { tfContext.workingTr.offY = Number(v) / 100; }]
+    ].forEach(([id, fn]) => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        if (!tfContext) return; fn(e.target.value); syncTfControlsFromWorking();
+      });
+    });
+    document.getElementById("tfResetBtn").onclick = () => { if (!tfContext) return; tfContext.workingTr = makeDefaultTransform(); syncTfControlsFromWorking(); };
+    document.getElementById("tfCancelBtn").onclick = closeTransformModal;
+    document.getElementById("tfCloseBtn").onclick = closeTransformModal;
+    document.getElementById("tfModal").addEventListener("click", (e) => { if (e.target.id === "tfModal") closeTransformModal(); });
+    document.getElementById("tfSaveBtn").onclick = () => {
+      if (!tfContext) return;
+      tfContext.onSave(cloneTransform(tfContext.workingTr));
+      closeTransformModal(); renderSlotsUI(); rebuildOutputs();
+    };
+    document.getElementById("tfApplyAllBtn").onclick = () => {
+      if (!tfContext || !tfContext.onApplyAll) return;
+      tfContext.onApplyAll(cloneTransform(tfContext.workingTr));
+      closeTransformModal(); renderSlotsUI(); rebuildOutputs();
+    };
+
+    // -------------------------------------------------
+    // 7. UI SLOT & THUMBNAIL (PINDAH URUTAN / DUPLIKAT / EDIT / HAPUS)
     // -------------------------------------------------
     function renderSlotsUI() {
       const root = document.getElementById("slotsContainer");
       root.innerHTML = "";
+      const smoothHD = document.getElementById("smoothHD").checked;
 
       SLOTS.forEach(st => {
-        const frames = slotFrames[st.key];
-        const hasMulti = Boolean(multiDirBank[st.key]);
+        const multi = multiDirBank[st.key] || null;
+        const activeRowKey = multi ? (multiEditRow[st.key] && multi[multiEditRow[st.key]] ? multiEditRow[st.key] : Object.keys(multi)[0]) : null;
+        const editFrames = multi ? (multi[activeRowKey] || []) : slotFrames[st.key];
+        const hasAnyFrames = multi ? Object.values(multi).some(a => a && a.length > 0) : (slotFrames[st.key].length > 0);
+
         const card = document.createElement("div");
         card.className = "slot-card";
+        card.id = `card-${st.key}`;
 
-        const badgeClass = hasMulti ? "badge multi" : (frames.length > 0 ? "badge ok" : "badge");
-        const badgeText = hasMulti
-          ? `🧭 4-Arah Asli (${(multiDirBank[st.key].down || []).length}f)`
-          : (frames.length > 0 ? `${frames.length} Frame${slotMeta[st.key] ? " • " + slotMeta[st.key] : ""}` : "Kosong");
+        const badgeClass = multi ? "badge multi" : (hasAnyFrames ? "badge ok" : "badge");
+        const badgeText = multi
+          ? `🧭 ${Object.keys(multi).length} Arah (${editFrames.length}f)`
+          : (hasAnyFrames ? `${slotFrames[st.key].length}f${slotMeta[st.key] ? " • " + slotMeta[st.key] : ""}` : "Kosong");
 
         card.innerHTML = `
           <div class="slot-head">
             <span class="slot-title">${st.title}</span>
-            <span class="${badgeClass}" id="badge-${st.key}">${badgeText}</span>
+            <div class="slot-head-right">
+              <span class="${badgeClass}">${badgeText}</span>
+              <div class="cat-menu-wrap">
+                <button type="button" class="cat-dl-btn" id="catbtn-${st.key}">⬇️ ▾</button>
+                <div class="cat-dl-menu" id="catmenu-${st.key}"></div>
+              </div>
+            </div>
           </div>
           <div class="slot-tools" ${st.key === "die" ? 'style="display:none;"' : ""}>
-            <span>Mode Animasi Slot:</span>
+            <span>Mode Slot:</span>
             <select id="slotmode-${st.key}">
               <option value="global" ${slotAnimOverride[st.key] === "global" ? "selected" : ""}>Ikuti Global</option>
               <option value="sequence" ${slotAnimOverride[st.key] === "sequence" ? "selected" : ""}>Semua Frame Asli</option>
               <option value="hybrid" ${slotAnimOverride[st.key] === "hybrid" ? "selected" : ""}>Frame Asli + Bounce</option>
-              <option value="single" ${slotAnimOverride[st.key] === "single" ? "selected" : ""}>1 Pose + Gerak Prosedural</option>
+              <option value="single" ${slotAnimOverride[st.key] === "single" ? "selected" : ""}>1 Pose + Prosedural</option>
             </select>
-            ${hasMulti ? `<button type="button" class="danger" id="clearmulti-${st.key}">Hapus 4-Arah</button>` : ""}
+            ${multi ? `<button type="button" class="danger" id="clearmulti-${st.key}">Hapus Slot</button>` : ""}
           </div>
+          ${multi ? `<div class="multi-edit-pills" id="pills-${st.key}"><span>Edit Baris:</span></div>` : ""}
           <div class="thumb-strip" id="thumbs-${st.key}"></div>
-          <div class="anim-main" id="animmain-${st.key}" style="${frames.length > 0 ? "" : "display:none;"}">
+          <div class="anim-main" style="${hasAnyFrames ? "" : "display:none;"}">
             <canvas class="big-anim" id="biganim-${st.key}" width="160" height="160"></canvas>
             <div class="anim-info">
-              <strong>Pratinjau Semua Frame (${frames.length} Pose)</strong>
-              <span>${st.desc}</span>
+              <strong>Pratinjau ${st.key.toUpperCase()} (${editFrames.length}f${activeRowKey ? " • " + activeRowKey : ""})</strong>
+              <span>${st.desc} Pakai tombol <b>◀ ▶</b> untuk geser urutan, <b>+</b> untuk tahan/duplikat pose, <b>🧭</b> untuk balik/geser.</span>
             </div>
           </div>
           <div class="dir-grid" id="dirs-${st.key}"></div>
           <div class="small-upload">
-            <label for="subfile-${st.key}">📁 Ganti Slot Ini Saja</label>
+            <label for="subfile-${st.key}">📁 Upload Langsung ke Slot Ini</label>
             <input type="file" id="subfile-${st.key}" accept="image/*" multiple />
           </div>
         `;
         root.appendChild(card);
+
+        const catBtn = document.getElementById(`catbtn-${st.key}`);
+        const catMenu = document.getElementById(`catmenu-${st.key}`);
+        catBtn.onclick = (e) => {
+          e.stopPropagation();
+          const wasOpen = catMenu.classList.contains("open");
+          closeAllCatMenus();
+          if (!wasOpen) {
+            populateCategoryMenu(st.key, catMenu);
+            catMenu.classList.add("open");
+            card.classList.add("menu-open");
+          }
+        };
 
         const selMode = document.getElementById(`slotmode-${st.key}`);
         if (selMode) selMode.onchange = (e) => { slotAnimOverride[st.key] = e.target.value; rebuildOutputs(); };
@@ -1573,10 +2696,23 @@
         const clrBtn = document.getElementById(`clearmulti-${st.key}`);
         if (clrBtn) clrBtn.onclick = () => {
           delete multiDirBank[st.key];
-          slotMeta[st.key] = frames.length ? `Dari Sheet ${document.getElementById("gridCols").value}×4` : "";
-          renderSlotsUI();
-          rebuildOutputs();
+          delete multiEditRow[st.key];
+          slotFrames[st.key] = [];
+          slotMeta[st.key] = "";
+          renderSlotsUI(); rebuildOutputs();
         };
+
+        if (multi) {
+          const pills = document.getElementById(`pills-${st.key}`);
+          Object.keys(multi).forEach(rk => {
+            const pb = document.createElement("button");
+            pb.type = "button";
+            pb.className = "pill-btn" + (rk === activeRowKey ? " active" : "");
+            pb.textContent = `${rk} (${(multi[rk] || []).length}f)`;
+            pb.onclick = () => { multiEditRow[st.key] = rk; renderSlotsUI(); rebuildOutputs(); };
+            pills.appendChild(pb);
+          });
+        }
 
         document.getElementById(`subfile-${st.key}`).addEventListener("change", (e) => {
           handleSlotUpload(st.key, e.target.files);
@@ -1584,34 +2720,134 @@
         });
 
         const thumbsWrap = document.getElementById(`thumbs-${st.key}`);
-        frames.forEach((fr, idx) => {
+        editFrames.forEach((fr, idx) => {
+          const tr = ensureFrameTr(fr);
           const tb = document.createElement("div");
-          tb.className = "thumb";
+          tb.className = "thumb" + (isTrModified(tr) ? " edited" : "");
           const cv = document.createElement("canvas");
-          cv.width = 56; cv.height = 56;
-          const tctx = cv.getContext("2d");
-          const sc = Math.min(50 / Math.max(1, fr.w), 50 / Math.max(1, fr.h));
-          const dw = fr.w * sc, dh = fr.h * sc;
-          tctx.save(); tctx.translate(28, 28);
-          if (fr.flip) tctx.scale(-1, 1);
-          tctx.drawImage(fr.canvas, -dw / 2, -dh / 2, dw, dh);
-          tctx.restore();
+          cv.width = 64; cv.height = 64;
+          drawThumbPreview(cv, fr, smoothHD);
+
+          const tagTxt = getTrBadge(tr);
+          if (tagTxt) {
+            const tg = document.createElement("span");
+            tg.className = "thumb-tag";
+            tg.textContent = tagTxt;
+            tb.appendChild(tg);
+          }
+
+          const lbl = document.createElement("div");
+          lbl.className = "thumb-idx";
+          lbl.textContent = `Frame #${idx + 1}`;
 
           const row = document.createElement("div");
           row.className = "thumb-row-ctrl";
-          const lbl = document.createElement("span"); lbl.textContent = `#${idx + 1}`;
-          const mBtn = document.createElement("button"); mBtn.className = "mini-btn"; mBtn.textContent = "⇄";
-          mBtn.onclick = () => { fr.flip = !fr.flip; renderSlotsUI(); rebuildOutputs(); };
-          const dBtn = document.createElement("button"); dBtn.className = "mini-btn del"; dBtn.textContent = "✕";
-          dBtn.onclick = () => {
-            slotFrames[st.key].splice(idx, 1);
+
+          const mvL = document.createElement("button");
+          mvL.type = "button"; mvL.className = "mini-btn move"; mvL.textContent = "◀";
+          mvL.disabled = idx === 0;
+          mvL.onclick = () => {
+            [editFrames[idx - 1], editFrames[idx]] = [editFrames[idx], editFrames[idx - 1]];
             renderSlotsUI(); rebuildOutputs();
           };
-          row.append(lbl, mBtn, dBtn);
-          tb.append(cv, row);
+
+          const mvR = document.createElement("button");
+          mvR.type = "button"; mvR.className = "mini-btn move"; mvR.textContent = "▶";
+          mvR.disabled = idx === editFrames.length - 1;
+          mvR.onclick = () => {
+            [editFrames[idx], editFrames[idx + 1]] = [editFrames[idx + 1], editFrames[idx]];
+            renderSlotsUI(); rebuildOutputs();
+          };
+
+          const dupBtn = document.createElement("button");
+          dupBtn.type = "button"; dupBtn.className = "mini-btn dup"; dupBtn.textContent = "+";
+          dupBtn.title = "Duplikat pose";
+          dupBtn.onclick = () => {
+            editFrames.splice(idx + 1, 0, cloneFrame(fr));
+            renderSlotsUI(); rebuildOutputs();
+          };
+
+          const eBtn = document.createElement("button");
+          eBtn.type = "button"; eBtn.className = "mini-btn"; eBtn.textContent = "🧭";
+          eBtn.onclick = () => {
+            openTransformModal({
+              type: "frame",
+              title: `🧭 Edit ${st.key.toUpperCase()}${activeRowKey ? ` (${activeRowKey})` : ""} — #${idx + 1}`,
+              sub: "Atur balik X/Y, rotasi, serong, atau geser posisi untuk frame ini.",
+              frameRef: fr, initialTr: tr,
+              onSave: (newTr) => { fr.tr = newTr; },
+              onApplyAll: (newTr) => { editFrames.forEach(item => { item.tr = cloneTransform(newTr); }); }
+            });
+          };
+
+          const dBtn = document.createElement("button");
+          dBtn.type = "button"; dBtn.className = "mini-btn del"; dBtn.textContent = "✕";
+          dBtn.onclick = () => { editFrames.splice(idx, 1); renderSlotsUI(); rebuildOutputs(); };
+
+          row.append(mvL, mvR, dupBtn, eBtn, dBtn);
+          tb.append(cv, lbl, row);
           thumbsWrap.appendChild(tb);
         });
       });
+    }
+
+    function populateCategoryMenu(catKey, menuEl) {
+      const items = outputsByCat[catKey] || [];
+      const unit = getUnitName();
+      menuEl.innerHTML = "";
+
+      const head = document.createElement("div");
+      head.className = "cat-menu-title";
+      head.textContent = `📥 Download ${catKey.toUpperCase()} (${items.length} file)`;
+      menuEl.appendChild(head);
+
+      if (items.length === 0) {
+        const emp = document.createElement("div");
+        emp.style.cssText = "font-size:10px;color:#bcaaa4;padding:6px;";
+        emp.textContent = "Kategori ini kosong atau belum dicentang.";
+        menuEl.appendChild(emp);
+        return;
+      }
+
+      const zipCatBtn = document.createElement("button");
+      zipCatBtn.type = "button"; zipCatBtn.className = "cat-menu-item primary";
+      zipCatBtn.innerHTML = `<span>📦 ZIP (${unit}_${catKey}.zip)</span><span>${items.length} PNG</span>`;
+      zipCatBtn.onclick = async (e) => {
+        e.stopPropagation(); closeAllCatMenus();
+        await buildAndDownloadZip(items, `${unit}_${catKey}.zip`, document.getElementById(`catbtn-${catKey}`));
+      };
+      menuEl.appendChild(zipCatBtn);
+
+      const gridBtn = document.createElement("button");
+      gridBtn.type = "button"; gridBtn.className = "cat-menu-item";
+      gridBtn.innerHTML = `<span>🧩 Gabungan Grid (.PNG)</span><span>1 Sheet</span>`;
+      gridBtn.onclick = (e) => { e.stopPropagation(); closeAllCatMenus(); downloadCategoryGridPng(catKey, items); };
+      menuEl.appendChild(gridBtn);
+
+      const allSepBtn = document.createElement("button");
+      allSepBtn.type = "button"; allSepBtn.className = "cat-menu-item";
+      allSepBtn.innerHTML = `<span>🎞️ Semua Strip Terpisah</span><span>${items.length} file</span>`;
+      allSepBtn.onclick = (e) => {
+        e.stopPropagation(); closeAllCatMenus();
+        items.forEach((it, idx) => setTimeout(() => downloadCanvasPng(it.canvas, it.fileName), idx * 280));
+      };
+      menuEl.appendChild(allSepBtn);
+
+      const sep = document.createElement("div");
+      sep.className = "cat-menu-sep";
+      sep.textContent = "Pilih 1 file:";
+      menuEl.appendChild(sep);
+
+      const fileList = document.createElement("div");
+      fileList.className = "cat-menu-files";
+      items.forEach(it => {
+        const fb = document.createElement("button");
+        fb.type = "button"; fb.className = "cat-menu-item file";
+        fb.innerHTML = `<span>${it.fileName}</span><span>${it.w}×${it.h}</span>`;
+        fb.onclick = (e) => { e.stopPropagation(); closeAllCatMenus(); downloadCanvasPng(it.canvas, it.fileName); };
+        fileList.appendChild(fb);
+      });
+      menuEl.appendChild(fileList);
     }
 
     function getEffectiveAnimMode(slotKey) {
@@ -1622,29 +2858,45 @@
 
     function rebuildOutputs() {
       allOutputs = [];
+      SLOTS.forEach(s => { outputsByCat[s.key] = []; });
       animTargets = [];
 
       const unit = getUnitName();
       const outSize = Number(document.getElementById("hdRes").value);
       const smoothHD = document.getElementById("smoothHD").checked;
+      const dirMode = document.getElementById("dirOutputMode").value;
       const lockScale = document.getElementById("lockScale").checked;
       const autoMirrorLeft = document.getElementById("autoMirrorLeft").checked;
+      const isoHintDiag = document.getElementById("isoHintDiag").checked;
       const includeAttack2 = document.getElementById("includeAttack2").checked;
       const includeDie = document.getElementById("includeDie").checked;
       const dieAllDirs = document.getElementById("dieAllDirs").checked;
       const tintUp = document.getElementById("tintUp").checked;
 
+      const charFillPct = Number(document.getElementById("charFillPct").value);
+      const footPosPct = Number(document.getElementById("footPosPct").value);
+      const alignMode = document.getElementById("alignMode").value;
+      const outFrameCount = document.getElementById("outFrameCount").value;
+
+      const turnCount = Number(document.getElementById("turnCount").value) || 8;
+      const turnStyle = document.getElementById("turnStyle").value;
+      const turnSource = document.getElementById("turnSource").value;
+      const turnExportType = document.getElementById("turnExportType").value;
+
       const globalMetrics = lockScale
-        ? computeGlobalMetrics([slotFrames.idle, slotFrames.run, slotFrames.attack1])
+        ? computeGlobalMetrics([slotFrames.idle, slotFrames.run, slotFrames.attack1], alignMode)
         : null;
 
       SLOTS.forEach(st => {
         const dirWrap = document.getElementById(`dirs-${st.key}`);
+        const catBtn = document.getElementById(`catbtn-${st.key}`);
         if (!dirWrap) return;
         dirWrap.innerHTML = "";
 
-        if (st.key === "attack2" && !includeAttack2) return;
-        if (st.key === "die" && !includeDie) return;
+        if ((st.key === "attack2" && !includeAttack2) || (st.key === "die" && !includeDie)) {
+          if (catBtn) catBtn.disabled = true;
+          return;
+        }
 
         let multi = multiDirBank[st.key] || null;
         if (st.key === "attack2" && !multi && multiDirBank.attack1) multi = multiDirBank.attack1;
@@ -1654,91 +2906,201 @@
           frames = slotFrames.attack1;
         }
 
-        if (!multi && frames.length === 0) return;
+        if (!multi && frames.length === 0) {
+          if (catBtn) catBtn.disabled = true;
+          return;
+        }
 
-        // Kunci skala & posisi kaki lintas ke-4 arah saat pakai sheet multi-arah
         const multiMetrics = (multi && lockScale)
-          ? computeGlobalMetrics([multi.down, multi.right, multi.left, multi.up])
+          ? computeGlobalMetrics(Object.values(multi), alignMode)
           : null;
 
         const effMode = getEffectiveAnimMode(st.key);
+        const folderPath = getFolderPath(st.key);
+        const baseOpts = {
+          lockScale, charFillPct, footPosPct, alignMode,
+          isDie: st.key === "die",
+          useRelativeY: st.key === "die" || !frames.every(f => f.isCellFixed)
+        };
 
-        const seqPreviewFrames = multi ? (multi.right.length ? multi.right : multi.down) : frames;
-        const bigStrip = buildSequenceStrip(seqPreviewFrames, outSize, smoothHD, {
-          lockScale,
-          globalMetrics: st.key === "die" ? null : (multiMetrics || globalMetrics),
-          useRelativeY: st.key === "die",
-          addBounce: effMode === "hybrid" && st.key === "run"
-        });
-        const bigCv = document.getElementById(`biganim-${st.key}`);
-        if (bigCv) {
-          bigCv.width = outSize; bigCv.height = outSize;
-          animTargets.push({
-            strip: bigStrip.canvas, target: bigCv, frameSize: outSize,
-            count: bigStrip.count, speedMul: st.key === "die" ? 0.65 : 1
+        const activePreviewRow = multi ? (multi[multiEditRow[st.key]] || Object.values(multi)[0] || []) : frames;
+        if (activePreviewRow.length > 0) {
+          const rsPrev = resampleFrames(activePreviewRow, outFrameCount, st.key);
+          const bigStrip = buildSequenceStrip(rsPrev, outSize, smoothHD, {
+            ...baseOpts,
+            globalMetrics: st.key === "die" ? null : (multiMetrics || globalMetrics),
+            useRelativeY: !rsPrev.every(f => f.isCellFixed),
+            addBounce: effMode === "hybrid" && st.key === "run"
           });
+          const bigCv = document.getElementById(`biganim-${st.key}`);
+          if (bigCv) {
+            bigCv.width = outSize; bigCv.height = outSize;
+            animTargets.push({
+              strip: bigStrip.canvas, target: bigCv, frameSize: outSize,
+              count: bigStrip.count, speedMul: st.key === "die" ? 0.65 : 1
+            });
+          }
         }
 
-        const dirsToExport = (st.key === "die" && !dieAllDirs)
-          ? [{ dir: "down", label: "Mati (1 File)" }]
-          : DIR_LIST;
+        // === MODE 360° TURNTABLE ===
+        if (dirMode === "turntable_360") {
+          const baseFrames = resampleFrames(activePreviewRow.length ? activePreviewRow : frames, outFrameCount, st.key);
+          const stepDeg = 360 / turnCount;
 
-        dirsToExport.forEach(d => {
-          const isRealMulti = Boolean(multi && multi[d.dir] && multi[d.dir].length > 0);
-          let dirFrames = isRealMulti ? multi[d.dir] : frames;
-          let flipX = false;
+          if (turnExportType === "strip_only" || (st.key === "die" && !dieAllDirs)) {
+            const angles = Array.from({ length: turnCount }, (_, i) => i * stepDeg);
+            const seqFrames = angles.map((_, i) => turnSource === "pose1" ? baseFrames[0] : baseFrames[i % baseFrames.length]);
+            const built = buildSequenceStrip(seqFrames, outSize, smoothHD, {
+              ...baseOpts,
+              globalMetrics: st.key === "die" ? null : (multiMetrics || globalMetrics),
+              useRelativeY: !seqFrames.every(f => f.isCellFixed),
+              perFrameExtra: (i) => computeTurnaroundExtra(angles[i], turnStyle)
+            });
 
-          if (isRealMulti) {
-            if (d.dir === "left" && autoMirrorLeft && multi.right && multi.right.length > 0) {
-              dirFrames = multi.right;
-              flipX = true;
+            const fileName = `${st.key}_360.png`;
+            const outItem = { zipPath: `${folderPath}/${fileName}`, fileName, canvas: built.canvas, w: built.canvas.width, h: built.canvas.height, count: built.count };
+            allOutputs.push(outItem); outputsByCat[st.key].push(outItem);
+
+            const dc = document.createElement("div");
+            dc.className = "dir-card"; dc.style.gridColumn = "1 / -1";
+            dc.innerHTML = `<div class="dir-top"><span class="dir-name">${fileName}</span><span style="color:#81d4fa;">${built.canvas.width}×${built.canvas.height} • ${turnCount} sudut</span></div>`;
+            const row = document.createElement("div"); row.className = "dir-anim-row";
+            const ac = document.createElement("canvas"); ac.width = outSize; ac.height = outSize; ac.className = "dir-anim-cv";
+            animTargets.push({ strip: built.canvas, target: ac, frameSize: outSize, count: built.count, speedMul: 0.7 });
+            const sw = document.createElement("div"); sw.className = "dir-strip-wrap";
+            const sc = document.createElement("canvas"); sc.width = built.canvas.width; sc.height = built.canvas.height; sc.className = "dir-strip-cv";
+            sc.getContext("2d").drawImage(built.canvas, 0, 0);
+            sw.appendChild(sc); row.append(ac, sw); dc.appendChild(row); dirWrap.appendChild(dc);
+          } else {
+            for (let ai = 0; ai < turnCount; ai++) {
+              const deg = Math.round(ai * stepDeg);
+              const fileName = `${st.key}_deg${String(deg).padStart(3, "0")}.png`;
+              const built = buildSequenceStrip(baseFrames, outSize, smoothHD, {
+                ...baseOpts,
+                globalMetrics: st.key === "die" ? null : (multiMetrics || globalMetrics),
+                useRelativeY: !baseFrames.every(f => f.isCellFixed),
+                extraTr: computeTurnaroundExtra(deg, turnStyle),
+                addBounce: effMode === "hybrid" && st.key === "run"
+              });
+              const outItem = { zipPath: `${folderPath}/${fileName}`, fileName, canvas: built.canvas, w: built.canvas.width, h: built.canvas.height, count: built.count };
+              allOutputs.push(outItem); outputsByCat[st.key].push(outItem);
+
+              const dc = document.createElement("div"); dc.className = "dir-card";
+              dc.innerHTML = `<div class="dir-top"><span class="dir-name">${fileName}</span><span style="color:#81d4fa;">${deg}° (${built.count}f)</span></div>`;
+              const row = document.createElement("div"); row.className = "dir-anim-row";
+              const ac = document.createElement("canvas"); ac.width = outSize; ac.height = outSize; ac.className = "dir-anim-cv";
+              animTargets.push({ strip: built.canvas, target: ac, frameSize: outSize, count: built.count, speedMul: st.key === "die" ? 0.65 : 1 });
+              const sw = document.createElement("div"); sw.className = "dir-strip-wrap";
+              const sc = document.createElement("canvas"); sc.width = built.canvas.width; sc.height = built.canvas.height; sc.className = "dir-strip-cv";
+              sc.getContext("2d").drawImage(built.canvas, 0, 0);
+              sw.appendChild(sc); row.append(ac, sw); dc.appendChild(row); dirWrap.appendChild(dc);
             }
-          } else if (st.key !== "die") {
-            const cfg = dirMap[st.key][d.dir];
-            if (d.dir === "left" && autoMirrorLeft) flipX = true;
-            else flipX = cfg.flip;
+          }
+          if (catBtn) catBtn.disabled = outputsByCat[st.key].length === 0;
+          return;
+        }
+
+        // === MODE 4 ARAH / 5→8 ARAH / 8 ARAH ===
+        let dirsToShow = DIR_LIST_8;
+        if (dirMode === "dir4") {
+          dirsToShow = (st.key === "die" && !dieAllDirs) ? [{ dir: "down", label: "Mati (1 File)" }] : DIR_LIST_4;
+        } else if (st.key === "die" && !dieAllDirs) {
+          dirsToShow = [{ dir: "s", label: "Mati (1 File)" }];
+        }
+
+        dirsToShow.forEach(d => {
+          const isMirroredPreviewOnly = (dirMode === "dir5_iso" && (d.dir === "sw" || d.dir === "w" || d.dir === "nw"));
+          const cfg = dirMap[st.key][d.dir];
+
+          let dirFrames = frames;
+          let autoFlip = false;
+          let isRealNative = false;
+          let srcLabel = "";
+
+          if (multi) {
+            const res = resolveDirFramesFromMulti(multi, d.dir, autoMirrorLeft || isMirroredPreviewOnly, cfg.srcOverride);
+            if (!res) return;
+            dirFrames = res.frames; autoFlip = res.autoFlip; isRealNative = res.isNative; srcLabel = res.srcLabel;
+          }
+          if (!dirFrames || dirFrames.length === 0) return;
+
+          const extraHint = (isoHintDiag && !isRealNative && st.key !== "die" && dirMode !== "dir4") ? getIsoDiagHint(d.dir) : {};
+          const tintDark = ((d.dir === "up" || d.dir === "n") && !isRealNative && st.key !== "die" && tintUp);
+
+          let effDirTr = cloneTransform(cfg.tr);
+          if (isMirroredPreviewOnly) {
+            const mirrorSrcKey = d.dir === "sw" ? "se" : (d.dir === "w" ? "e" : "ne");
+            if (multi && !cfg.srcOverride) {
+              const resM = resolveDirFramesFromMulti(multi, mirrorSrcKey, false, dirMap[st.key][mirrorSrcKey].srcOverride);
+              if (resM) dirFrames = resM.frames;
+            }
+            effDirTr = cloneTransform(dirMap[st.key][mirrorSrcKey].tr);
+            autoFlip = true;
+          } else if (multi) {
+            effDirTr.flip = autoFlip || Boolean(cfg.tr.flip);
+          } else if (st.key === "die" && dirMode === "dir4") {
+            effDirTr.flip = false;
+          } else if (autoMirrorLeft && (d.dir === "left" || d.dir === "w" || d.dir === "sw" || d.dir === "nw")) {
+            effDirTr.flip = true;
           }
 
-          const tintDark = (d.dir === "up" && !isRealMulti && st.key !== "die" && tintUp);
+          const finalFrames = resampleFrames(dirFrames, outFrameCount, st.key);
+          const extraTr = { ...extraHint, tintDark };
 
           let built;
           if (effMode === "single" && st.key !== "die") {
-            const cfg = dirMap[st.key][d.dir];
             cfg.idx = clamp(cfg.idx, 0, dirFrames.length - 1);
-            built = buildSinglePoseStrip(dirFrames[cfg.idx], st.key, flipX, outSize, smoothHD, tintDark);
+            built = buildSinglePoseStrip(dirFrames[cfg.idx], st.key, effDirTr, outSize, smoothHD, {
+              charFillPct, footPosPct, alignMode, extraTr, targetN: outFrameCount === "asli" ? 8 : Number(outFrameCount)
+            });
           } else {
-            built = buildSequenceStrip(dirFrames, outSize, smoothHD, {
-              lockScale,
-              globalMetrics: st.key === "die" ? null : (isRealMulti ? multiMetrics : globalMetrics),
-              useRelativeY: st.key === "die",
-              flipX,
-              tintDark,
+            built = buildSequenceStrip(finalFrames, outSize, smoothHD, {
+              ...baseOpts,
+              globalMetrics: st.key === "die" ? null : (multi ? multiMetrics : globalMetrics),
+              useRelativeY: !finalFrames.every(f => f.isCellFixed),
+              dirTr: effDirTr,
+              extraTr,
               addBounce: effMode === "hybrid" && st.key === "run"
             });
           }
 
           const fileName = `${st.key}_${d.dir}.png`;
-          const zipPath = `${unit}/${st.key}/${fileName}`;
-          allOutputs.push({
-            zipPath, fileName, canvas: built.canvas,
-            w: built.canvas.width, h: built.canvas.height, count: built.count
-          });
+          if (!isMirroredPreviewOnly) {
+            const outItem = { zipPath: `${folderPath}/${fileName}`, fileName, canvas: built.canvas, w: built.canvas.width, h: built.canvas.height, count: built.count };
+            allOutputs.push(outItem); outputsByCat[st.key].push(outItem);
+          }
 
           const dc = document.createElement("div");
-          dc.className = "dir-card";
-          const tagTxt = isRealMulti ? `${d.label} ★ ${built.count}f` : `${d.label} (${built.count}f)`;
-          dc.innerHTML = `<div class="dir-top"><span class="dir-name">${fileName}</span><span style="color:${isRealMulti ? "#81d4fa" : "#a5d6a7"};">${tagTxt}</span></div>`;
+          dc.className = "dir-card" + (isMirroredPreviewOnly ? " mirror-preview" : "");
+          const tagTxt = isMirroredPreviewOnly
+            ? `Auto-Mirror (preview)`
+            : `${built.canvas.width}×${built.canvas.height} • ${built.count}f`;
+          const tagColor = isMirroredPreviewOnly ? "#81d4fa" : (isRealNative ? "#4fc3f7" : "#a5d6a7");
+          const badgeEdit = getTrBadge(effDirTr);
 
-          if (st.key !== "die" && !isRealMulti) {
-            const cfg = dirMap[st.key][d.dir];
+          dc.innerHTML = `<div class="dir-top"><span class="dir-name">${isMirroredPreviewOnly ? "↪ " + fileName : fileName}</span><span style="color:${tagColor};">${tagTxt}</span></div>`;
+
+          if (!isMirroredPreviewOnly) {
             const pick = document.createElement("div");
             pick.className = "dir-pick";
-            if (effMode === "single") {
+            if (multi) {
+              const srcSel = document.createElement("select");
+              const defOp = document.createElement("option");
+              defOp.value = ""; defOp.textContent = `Otomatis (${srcLabel || "auto"})`;
+              srcSel.appendChild(defOp);
+              Object.keys(multi).forEach(rk => {
+                const op = document.createElement("option");
+                op.value = rk; op.textContent = `Baris: ${rk}`;
+                if (cfg.srcOverride === rk) op.selected = true;
+                srcSel.appendChild(op);
+              });
+              srcSel.onchange = (e) => { cfg.srcOverride = e.target.value; rebuildOutputs(); };
+              pick.appendChild(srcSel);
+            } else if (effMode === "single" && st.key !== "die") {
               const sel = document.createElement("select");
               dirFrames.forEach((_, idx) => {
                 const op = document.createElement("option");
-                op.value = String(idx);
-                op.textContent = `Pose #${idx + 1}`;
+                op.value = String(idx); op.textContent = `Pose #${idx + 1}`;
                 if (idx === cfg.idx) op.selected = true;
                 sel.appendChild(op);
               });
@@ -1747,41 +3109,43 @@
             } else {
               const info = document.createElement("span");
               info.style.cssText = "color:#bcaaa4;flex:1;";
-              info.textContent = `${built.canvas.width}×${built.canvas.height} px`;
+              info.textContent = d.label;
               pick.appendChild(info);
             }
-            const mLbl = document.createElement("label");
-            const mChk = document.createElement("input");
-            mChk.type = "checkbox";
-            mChk.checked = flipX;
-            mChk.disabled = (d.dir === "left" && autoMirrorLeft);
-            mChk.onchange = (e) => { cfg.flip = e.target.checked; rebuildOutputs(); };
-            mLbl.append(mChk, document.createTextNode("Cermin"));
-            pick.appendChild(mLbl);
+            const editDirBtn = document.createElement("button");
+            editDirBtn.type = "button"; editDirBtn.className = "mini-btn";
+            editDirBtn.textContent = badgeEdit ? `🧭 ${badgeEdit}` : "🧭 Atur";
+            editDirBtn.onclick = () => {
+              openTransformModal({
+                type: "dir",
+                title: `🧭 Arah ${fileName}`,
+                sub: "Atur flip X/Y, rotasi, serong, atau posisi untuk strip arah ini.",
+                frameRef: dirFrames[clamp(cfg.idx || 0, 0, dirFrames.length - 1)],
+                initialTr: effDirTr,
+                onSave: (newTr) => { cfg.tr = newTr; }
+              });
+            };
+            pick.appendChild(editDirBtn);
             dc.appendChild(pick);
           }
 
-          const row = document.createElement("div");
-          row.className = "dir-anim-row";
-          const ac = document.createElement("canvas");
-          ac.width = outSize; ac.height = outSize; ac.className = "dir-anim-cv";
-          animTargets.push({
-            strip: built.canvas, target: ac, frameSize: outSize,
-            count: built.count, speedMul: st.key === "die" ? 0.65 : 1
-          });
-          const sc = document.createElement("canvas");
-          sc.width = built.canvas.width; sc.height = built.canvas.height; sc.className = "dir-strip-cv";
+          const row = document.createElement("div"); row.className = "dir-anim-row";
+          const ac = document.createElement("canvas"); ac.width = outSize; ac.height = outSize; ac.className = "dir-anim-cv";
+          animTargets.push({ strip: built.canvas, target: ac, frameSize: outSize, count: built.count, speedMul: st.key === "die" ? 0.65 : 1 });
+          const sw = document.createElement("div"); sw.className = "dir-strip-wrap";
+          const sc = document.createElement("canvas"); sc.width = built.canvas.width; sc.height = built.canvas.height; sc.className = "dir-strip-cv";
           sc.getContext("2d").drawImage(built.canvas, 0, 0);
-          row.append(ac, sc);
-          dc.appendChild(row);
+          sw.appendChild(sc); row.append(ac, sw); dc.appendChild(row);
           dirWrap.appendChild(dc);
         });
+
+        if (catBtn) catBtn.disabled = outputsByCat[st.key].length === 0;
       });
 
       const zipBtn = document.getElementById("zipBtn");
       zipBtn.disabled = allOutputs.length === 0;
       zipBtn.textContent = allOutputs.length > 0
-        ? `📦 Unduh ${unit}.zip (${allOutputs.length} File PNG)`
+        ? `📦 Unduh ${unit}.zip (${allOutputs.length} PNG)`
         : "📦 Unduh Semua (.ZIP)";
 
       document.getElementById("zipTree").textContent = allOutputs.length > 0
@@ -1790,7 +3154,7 @@
     }
 
     // -------------------------------------------------
-    // 7. LOOP ANIMASI PRATINJAU
+    // 8. LOOP ANIMASI PRATINJAU (+ GARIS BANTU & BAYANGAN)
     // -------------------------------------------------
     function animLoop(ts) {
       if (!lastRaf) lastRaf = ts;
@@ -1803,13 +3167,35 @@
           accMs %= stepMs;
           animTick++;
           const smoothHD = document.getElementById("smoothHD").checked;
+          const showGuides = document.getElementById("showGuides").checked;
+          const footFrac = Number(document.getElementById("footPosPct").value) / 100;
+
           animTargets.forEach(t => {
+            const S = t.frameSize;
             const idx = Math.floor(animTick * (t.speedMul || 1)) % Math.max(1, t.count);
             const ctx = t.target.getContext("2d");
             ctx.imageSmoothingEnabled = smoothHD;
             if (smoothHD) ctx.imageSmoothingQuality = "high";
-            ctx.clearRect(0, 0, t.frameSize, t.frameSize);
-            ctx.drawImage(t.strip, idx * t.frameSize, 0, t.frameSize, t.frameSize, 0, 0, t.frameSize, t.frameSize);
+            ctx.clearRect(0, 0, S, S);
+
+            if (showGuides) {
+              const fy = S * footFrac;
+              ctx.save();
+              ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+              ctx.beginPath();
+              ctx.ellipse(S * 0.5, fy, S * 0.14, S * 0.045, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 213, 79, 0.38)";
+              ctx.lineWidth = Math.max(1, S / 140);
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.moveTo(S * 0.5, 0); ctx.lineTo(S * 0.5, S);
+              ctx.moveTo(0, fy); ctx.lineTo(S, fy);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            ctx.drawImage(t.strip, idx * S, 0, S, S, 0, 0, S, S);
           });
         }
       }
@@ -1818,8 +3204,28 @@
     requestAnimationFrame(animLoop);
 
     // -------------------------------------------------
-    // 8. ZIP BUILDER OFFLINE (METODE STORE)
+    // 9. DOWNLOAD & ZIP OFFLINE
     // -------------------------------------------------
+    function downloadCanvasPng(canvas, fileName) {
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.download = fileName; a.href = url; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }, "image/png");
+    }
+    function downloadCategoryGridPng(catKey, items) {
+      if (!items || items.length === 0) return;
+      const maxW = Math.max(...items.map(i => i.w));
+      const rowH = Math.max(...items.map(i => i.h));
+      const grid = document.createElement("canvas");
+      grid.width = maxW; grid.height = rowH * items.length;
+      const gctx = grid.getContext("2d");
+      items.forEach((it, idx) => gctx.drawImage(it.canvas, 0, idx * rowH));
+      downloadCanvasPng(grid, `${getUnitName()}_${catKey}_grid.png`);
+    }
+
     const CRC_TABLE = (() => {
       const tb = new Uint32Array(256);
       for (let i = 0; i < 256; i++) {
@@ -1835,11 +3241,11 @@
       return (c ^ 0xFFFFFFFF) >>> 0;
     }
 
-    async function downloadZip() {
-      if (allOutputs.length === 0) return;
-      const btn = document.getElementById("zipBtn");
+    async function buildAndDownloadZip(items, zipFileName, triggerBtn) {
+      if (!items || items.length === 0) return;
+      const btn = triggerBtn || document.getElementById("zipBtn");
       const old = btn.textContent;
-      btn.disabled = true; btn.textContent = "⏳ Mengemas ZIP...";
+      btn.disabled = true; btn.textContent = "⏳ ZIP...";
       try {
         const enc = new TextEncoder();
         const d = new Date();
@@ -1848,10 +3254,8 @@
         const parts = [], central = [];
         let offset = 0;
 
-        for (const item of allOutputs) {
-          const png = await new Promise(res =>
-            item.canvas.toBlob(b => b.arrayBuffer().then(buf => res(new Uint8Array(buf))), "image/png")
-          );
+        for (const item of items) {
+          const png = await new Promise(res => item.canvas.toBlob(b => b.arrayBuffer().then(buf => res(new Uint8Array(buf))), "image/png"));
           const pathB = enc.encode(item.zipPath);
           const crc = crc32(png), sz = png.length;
 
@@ -1887,7 +3291,7 @@
         const blob = new Blob(parts, { type: "application/zip" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.download = `${getUnitName()}.zip`; a.href = url; a.click();
+        a.download = zipFileName; a.href = url; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       } finally {
         btn.disabled = false; btn.textContent = old;
